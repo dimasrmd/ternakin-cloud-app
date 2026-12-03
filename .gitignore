@@ -1,0 +1,14 @@
+# Kunci privat AWS (Jangan sampai ter-upload!)
+*.pem
+*.ppk
+
+# Folder dependensi & environment lokal
+node_modules/
+.venv/
+venv/
+__pycache__/
+.env
+
+# File bawaan OS
+.DS_Store
+Thumbs.db
