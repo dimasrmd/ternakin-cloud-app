@@ -1,0 +1,260 @@
+import React, { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+
+export default function SignupPage() {
+  const navigate = useNavigate();
+  const [firstName, setFirstName] = useState("John");
+  const [lastName, setLastName] = useState("Doe");
+  const [email, setEmail] = useState("hello@gmail.com");
+  const [password, setPassword] = useState("password123");
+  const [confirmPassword, setConfirmPassword] = useState("password123");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [agreed, setAgreed] = useState(false);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    navigate("/dashboard");
+  };
+
+  return (
+    <div className="flex min-h-screen w-full items-center justify-center bg-white px-4 py-12">
+      <div className="flex w-full max-w-[460px] flex-col items-center gap-16">
+        <h1 className="flex flex-wrap items-center justify-center gap-2 text-center text-[24px] leading-normal">
+          <span className="font-medium text-[#09090b]">Login/Sign up</span>
+          <span className="font-normal text-[#52525c]">untuk Menggunakan</span>
+          <span className="font-medium text-[#09090b]">Ternakin</span>
+        </h1>
+
+        <div className="flex w-full max-w-[400px] flex-col items-center gap-8">
+          <div className="flex items-center justify-center gap-8 text-[16px]">
+            <Link
+              to="/login"
+              className="font-normal text-[#8e8e93] transition-colors hover:text-[#27272a]"
+            >
+              Login
+            </Link>
+            <span className="font-medium text-[#27272a] underline underline-offset-4">
+              Sign up
+            </span>
+          </div>
+
+          <form onSubmit={handleSubmit} className="flex w-full flex-col gap-6">
+            {/* First & Last Name */}
+            <div className="grid grid-cols-2 gap-6">
+              <div className="flex flex-col gap-2">
+                <label
+                  htmlFor="first-name"
+                  className="text-[12px] leading-[20px] tracking-[-0.3px] text-[#8e8e93]"
+                >
+                  First Name
+                </label>
+                <div className="border-b border-black/40 pb-3">
+                  <input
+                    id="first-name"
+                    type="text"
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
+                    placeholder="John"
+                    className="w-full bg-transparent text-[16px] leading-[26px] tracking-[-0.6px] text-[#09090b] placeholder:text-[#8e8e93] focus:outline-none"
+                    required
+                  />
+                </div>
+              </div>
+              <div className="flex flex-col gap-2">
+                <label
+                  htmlFor="last-name"
+                  className="text-[12px] leading-[20px] tracking-[-0.3px] text-[#8e8e93]"
+                >
+                  Last Name
+                </label>
+                <div className="border-b border-black/40 pb-3">
+                  <input
+                    id="last-name"
+                    type="text"
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
+                    placeholder="Doe"
+                    className="w-full bg-transparent text-[16px] leading-[26px] tracking-[-0.6px] text-[#09090b] placeholder:text-[#8e8e93] focus:outline-none"
+                    required
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Email */}
+            <div className="flex flex-col gap-2">
+              <label
+                htmlFor="signup-email"
+                className="text-[12px] leading-[20px] tracking-[-0.3px] text-[#8e8e93]"
+              >
+                Email
+              </label>
+              <div className="flex items-center gap-6 border-b border-black/40 pb-3.5">
+                <img
+                  src="/assets/imgVector.svg"
+                  alt=""
+                  width={20}
+                  height={16}
+                  className="h-4 w-5 shrink-0"
+                />
+                <input
+                  id="signup-email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="hello@gmail.com"
+                  className="w-full bg-transparent text-[16px] leading-[26px] tracking-[-0.6px] text-[#09090b] placeholder:text-[#8e8e93] focus:outline-none"
+                  required
+                />
+              </div>
+            </div>
+
+            {/* Password */}
+            <div className="flex flex-col gap-2">
+              <label
+                htmlFor="signup-password"
+                className="text-[12px] leading-[20px] tracking-[-0.3px] text-[#8e8e93]"
+              >
+                Password
+              </label>
+              <div className="flex items-center gap-6 border-b border-black/40 pb-3.5">
+                <img
+                  src="/assets/imgVector1.svg"
+                  alt=""
+                  width={16}
+                  height={21}
+                  className="h-[21px] w-4 shrink-0"
+                />
+                <input
+                  id="signup-password"
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="********"
+                  className="w-full bg-transparent text-[16px] leading-[26px] tracking-[-0.6px] text-[#09090b] placeholder:text-[#8e8e93] focus:outline-none"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="shrink-0"
+                >
+                  <img
+                    src="/assets/imgMdiEyeOff.svg"
+                    alt=""
+                    width={24}
+                    height={24}
+                    className="size-6"
+                  />
+                </button>
+              </div>
+            </div>
+
+            {/* Confirm Password */}
+            <div className="flex flex-col gap-2">
+              <label
+                htmlFor="signup-confirm-password"
+                className="text-[12px] leading-[20px] tracking-[-0.3px] text-[#8e8e93]"
+              >
+                Password
+              </label>
+              <div className="flex items-center gap-6 border-b border-black/40 pb-3.5">
+                <img
+                  src="/assets/imgVector1.svg"
+                  alt=""
+                  width={16}
+                  height={21}
+                  className="h-[21px] w-4 shrink-0"
+                />
+                <input
+                  id="signup-confirm-password"
+                  type={showConfirm ? "text" : "password"}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="********"
+                  className="w-full bg-transparent text-[16px] leading-[26px] tracking-[-0.6px] text-[#09090b] placeholder:text-[#8e8e93] focus:outline-none"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirm((prev) => !prev)}
+                  aria-label={showConfirm ? "Hide password" : "Show password"}
+                  className="shrink-0"
+                >
+                  <img
+                    src="/assets/imgMdiEyeOff.svg"
+                    alt=""
+                    width={24}
+                    height={24}
+                    className="size-6"
+                  />
+                </button>
+              </div>
+            </div>
+
+            {/* Terms checkbox */}
+            <div className="flex flex-col gap-3 pt-1">
+              <label className="flex cursor-pointer items-center gap-2.5 text-[13px] text-[#52525c]">
+                <input
+                  type="checkbox"
+                  checked={agreed}
+                  onChange={(e) => setAgreed(e.target.checked)}
+                  className="sr-only"
+                />
+                <span className="flex size-5 shrink-0 items-center justify-center">
+                  {agreed ? (
+                    <span className="flex size-4 items-center justify-center rounded-[3px] bg-[#09090b] text-[11px] text-white">
+                      ✓
+                    </span>
+                  ) : (
+                    <img
+                      src="/assets/imgTablerIconSquare.svg"
+                      alt=""
+                      width={20}
+                      height={20}
+                      className="size-5"
+                    />
+                  )}
+                </span>
+                <span>
+                  By checking this box you agree to the terms and policies
+                </span>
+              </label>
+
+              <p className="text-[14px] leading-[20px] tracking-[-0.3px] text-[#09090b]">
+                This page is protected by reCAPTCHA. By signing up you agreed to
+                our{" "}
+                <span className="cursor-pointer underline underline-offset-2">
+                  Terms and Policies
+                </span>
+                .
+              </p>
+            </div>
+
+            <div className="flex flex-col items-center gap-4 pt-2">
+              <button
+                type="submit"
+                className="w-full rounded-[10px] bg-[#e4e4e7] px-8 py-3 text-center text-[16px] font-medium leading-[26px] tracking-[-0.6px] text-[#52525c] transition-colors hover:bg-[#d4d4d8] hover:text-[#09090b]"
+              >
+                Sign up
+              </button>
+              <p className="text-center text-[16px] leading-[20px] tracking-[-0.3px]">
+                <span className="text-[#8e8e93]">
+                  Already have an account?{" "}
+                </span>
+                <Link
+                  to="/login"
+                  className="font-medium text-[#09090b] underline underline-offset-2"
+                >
+                  Login
+                </Link>
+              </p>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}
