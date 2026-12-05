@@ -1,14 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import ApiStatusBadge from "@/components/ApiStatusBadge";
 import AppShell from "@/components/AppShell";
 import InventoryToolbar from "@/components/InventoryToolbar";
 import TablePagination from "@/components/TablePagination";
-import {
-  exportRowsToCsv,
-  ternakApi,
-  type ApiConnectionStatus,
-  type TernakItem,
-} from "@/lib/api";
+import { exportRowsToCsv, ternakApi, type TernakItem } from "@/lib/api";
 
 const INITIAL_TERNAK: TernakItem[] = [
   {
@@ -67,11 +61,15 @@ export default function TernakPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedRas, setSelectedRas] = useState("");
   const [sortAsc, setSortAsc] = useState(true);
+  const [savedFilter, setSavedFilter] = useState("");
+  const [extraFilterOpen, setExtraFilterOpen] = useState(false);
+  const [selectedGender, setSelectedGender] = useState("");
+  const [selectedStatus, setSelectedStatus] = useState("");
+
   const [mode, setMode] = useState<"viewing" | "edit">("viewing");
   const [rows, setRows] = useState<TernakItem[]>(INITIAL_TERNAK);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
-  const [apiStatus, setApiStatus] = useState<ApiConnectionStatus>("loading");
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const [showAddForm, setShowAddForm] = useState(false);
@@ -82,15 +80,13 @@ export default function TernakPage() {
   const [editDraft, setEditDraft] = useState<TernakItem | null>(null);
 
   const loadTernak = useCallback(async () => {
-    setApiStatus("loading");
     try {
       const data = await ternakApi.list();
       if (Array.isArray(data)) {
         setRows(data);
       }
-      setApiStatus("connected");
     } catch {
-      setApiStatus("offline");
+      // fallback data lokal
     }
   }, []);
 
@@ -109,7 +105,23 @@ export default function TernakPage() {
           .toLowerCase()
           .includes(searchQuery.toLowerCase());
       const matchesRas = selectedRas ? r.ras === selectedRas : true;
-      return matchesQuery && matchesRas;
+      const matchesGender = selectedGender ? r.gender === selectedGender : true;
+      const matchesStatus = selectedStatus ? r.status === selectedStatus : true;
+      const matchesSaved =
+        savedFilter === "sapi"
+          ? r.jenis.toLowerCase() === "sapi"
+          : savedFilter === "kambing"
+            ? r.jenis.toLowerCase() === "kambing"
+            : savedFilter === "berat_besar"
+              ? parseFloat(r.berat) >= 100
+              : true;
+      return (
+        matchesQuery &&
+        matchesRas &&
+        matchesGender &&
+        matchesStatus &&
+        matchesSaved
+      );
     })
     .sort((a, b) =>
       sortAsc ? a.kode.localeCompare(b.kode) : b.kode.localeCompare(a.kode)
@@ -138,12 +150,10 @@ export default function TernakPage() {
     try {
       const created = await ternakApi.create(payload);
       setRows((prev) => [...prev, created ?? payload]);
-      setApiStatus("connected");
-      setFeedback(`Data ternak ${payload.kode} ditambahkan via HTTP POST.`);
+      setFeedback(`Data ternak ${payload.kode} berhasil ditambahkan.`);
     } catch {
       setRows((prev) => [...prev, payload]);
-      setApiStatus("offline");
-      setFeedback(`Mode offline: data ${payload.kode} ditambahkan lokal.`);
+      setFeedback(`Data ternak ${payload.kode} ditambahkan (lokal).`);
     }
     setShowAddForm(false);
   };
@@ -160,14 +170,12 @@ export default function TernakPage() {
       setRows((prev) =>
         prev.map((r) => (r.no === editingNo ? (updated ?? editDraft) : r))
       );
-      setApiStatus("connected");
-      setFeedback(`Data ternak ${editDraft.kode} diperbarui via HTTP PUT.`);
+      setFeedback(`Data ternak ${editDraft.kode} berhasil diperbarui.`);
     } catch {
       setRows((prev) =>
         prev.map((r) => (r.no === editingNo ? editDraft : r))
       );
-      setApiStatus("offline");
-      setFeedback(`Mode offline: data ${editDraft.kode} diperbarui lokal.`);
+      setFeedback(`Data ternak ${editDraft.kode} diperbarui (lokal).`);
     }
     setEditingNo(null);
     setEditDraft(null);
@@ -177,12 +185,10 @@ export default function TernakPage() {
     try {
       await ternakApi.remove(row.no);
       setRows((prev) => prev.filter((r) => r.no !== row.no));
-      setApiStatus("connected");
-      setFeedback(`Data ternak ${row.kode} dihapus via HTTP DELETE.`);
+      setFeedback(`Data ternak ${row.kode} berhasil dihapus.`);
     } catch {
       setRows((prev) => prev.filter((r) => r.no !== row.no));
-      setApiStatus("offline");
-      setFeedback(`Mode offline: data ${row.kode} dihapus lokal.`);
+      setFeedback(`Data ternak ${row.kode} dihapus (lokal).`);
     }
   };
 
@@ -203,6 +209,15 @@ export default function TernakPage() {
       ],
       filtered
     );
+  };
+
+  const resetAllFilters = () => {
+    setSearchQuery("");
+    setSelectedRas("");
+    setSavedFilter("");
+    setSelectedGender("");
+    setSelectedStatus("");
+    setCurrentPage(1);
   };
 
   return (
@@ -228,40 +243,93 @@ export default function TernakPage() {
           }}
           sortAsc={sortAsc}
           onToggleSort={() => setSortAsc((p) => !p)}
+          savedFilters={[
+            { label: "Hanya Sapi", value: "sapi" },
+            { label: "Hanya Kambing", value: "kambing" },
+            { label: "Berat ≥ 100 kg", value: "berat_besar" },
+          ]}
+          selectedSavedFilter={savedFilter}
+          onSavedFilterChange={(val) => {
+            setSavedFilter(val);
+            setCurrentPage(1);
+          }}
+          extraFilterOpen={extraFilterOpen}
+          onToggleExtraFilter={() => setExtraFilterOpen((p) => !p)}
+          hasActiveExtraFilter={Boolean(
+            selectedGender || selectedStatus || savedFilter
+          )}
         />
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center rounded-[10px] bg-[#e4e4e7] p-0.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("viewing");
-                  setEditingNo(null);
-                  setEditDraft(null);
+        {extraFilterOpen && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#e4e4e7] bg-[#f8fafc] px-4 py-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-[13px] font-medium text-[#52525c]">
+                Filter Lanjutan:
+              </span>
+              <select
+                value={selectedGender}
+                onChange={(e) => {
+                  setSelectedGender(e.target.value);
+                  setCurrentPage(1);
                 }}
-                className={`rounded-[8px] px-3 py-2 text-[14px] font-medium transition-colors ${
-                  mode === "viewing"
-                    ? "bg-[#d4d4d8] text-[#09090b]"
-                    : "text-[#71717b] hover:text-[#09090b]"
-                }`}
+                className="rounded-[8px] border border-[#d4d4d8] bg-white px-3 py-1.5 text-[13px] text-[#09090b] focus:outline-none"
               >
-                Viewing
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode("edit")}
-                className={`rounded-[8px] px-3 py-2 text-[14px] font-medium transition-colors ${
-                  mode === "edit"
-                    ? "bg-[#d4d4d8] text-[#09090b]"
-                    : "text-[#71717b] hover:text-[#09090b]"
-                }`}
+                <option value="">Semua Gender</option>
+                <option value="Jantan">Jantan</option>
+                <option value="Betina">Betina</option>
+              </select>
+              <select
+                value={selectedStatus}
+                onChange={(e) => {
+                  setSelectedStatus(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="rounded-[8px] border border-[#d4d4d8] bg-white px-3 py-1.5 text-[13px] text-[#09090b] focus:outline-none"
               >
-                Edit
-              </button>
+                <option value="">Semua Status</option>
+                <option value="Sehat">Sehat</option>
+                <option value="Pemantauan">Pemantauan</option>
+                <option value="Sakit">Sakit</option>
+              </select>
             </div>
+            <button
+              type="button"
+              onClick={resetAllFilters}
+              className="rounded-[8px] bg-[#e4e4e7] px-3 py-1.5 text-[13px] font-medium text-[#27272a] hover:bg-[#d4d4d8]"
+            >
+              Reset Filter
+            </button>
+          </div>
+        )}
 
-            <ApiStatusBadge status={apiStatus} onRetry={() => void loadTernak()} />
+        <div className="flex items-center justify-between">
+          <div className="flex items-center rounded-[10px] bg-[#e4e4e7] p-0.5">
+            <button
+              type="button"
+              onClick={() => {
+                setMode("viewing");
+                setEditingNo(null);
+                setEditDraft(null);
+              }}
+              className={`rounded-[8px] px-3 py-2 text-[14px] font-medium transition-colors ${
+                mode === "viewing"
+                  ? "bg-[#d4d4d8] text-[#09090b]"
+                  : "text-[#71717b] hover:text-[#09090b]"
+              }`}
+            >
+              Viewing
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("edit")}
+              className={`rounded-[8px] px-3 py-2 text-[14px] font-medium transition-colors ${
+                mode === "edit"
+                  ? "bg-[#d4d4d8] text-[#09090b]"
+                  : "text-[#71717b] hover:text-[#09090b]"
+              }`}
+            >
+              Edit
+            </button>
           </div>
 
           <button
@@ -379,7 +447,7 @@ export default function TernakPage() {
               type="submit"
               className="rounded-[8px] bg-[#09090b] px-4 py-2 text-[14px] font-medium text-white transition-colors hover:bg-[#27272a]"
             >
-              Simpan (POST)
+              Simpan
             </button>
           </form>
         )}

@@ -12,12 +12,12 @@ Proyek pengembangan aplikasi web manajemen inventaris peternakan berbasis arsite
 ```text
 ternakin-cloud-app/
 ├── backend/
-│   └── server.py        # Back-End HTTP/JSON REST API (Python http.server + CORS)
+│   └── server.py        # Back-End HTTP/JSON REST API (Python http.server + Auth + CORS)
 └── frontend/
     ├── src/
-    │   ├── lib/api.ts   # HTTP fetch() client untuk komunikasi Front-End ↔ Back-End
-    │   ├── components/  # AppShell, InventoryToolbar, TablePagination, ApiStatusBadge
-    │   └── pages/       # Login, Signup, Dashboard, Incoming, Ternak, Pakan, Kandang
+    │   ├── lib/         # api.ts (HTTP fetch client) & auth.tsx (AuthProvider + ProtectedRoute)
+    │   ├── components/  # AppShell (Sidebar, Calendar, Notif, Profile), InventoryToolbar, TablePagination
+    │   └── pages/       # Login, Signup, Dashboard, Storage, Incoming, Ternak, Pakan, Kandang, Reports, Staff, Suppliers
     ├── package.json     # React 19 + TypeScript + Vite 6 + Tailwind CSS v4
     └── vite.config.ts
 ```
@@ -25,31 +25,28 @@ ternakin-cloud-app/
 ## Cara Menjalankan Aplikasi
 
 ### 1. Jalankan Back-End (HTTP API — Port `8000`)
-Pastikan Python 3 sudah terpasang, lalu jalankan:
 ```bash
 python backend/server.py
 ```
 Server API akan berjalan di `http://localhost:8000`.
 
 ### 2. Jalankan Front-End (React + Vite — Port `5173`)
-Buka terminal terpisah, lalu jalankan:
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
-Buka aplikasi di browser pada `http://localhost:5173`. Secara default Front-End berkomunikasi melalui protokol **HTTP** ke `http://localhost:8000` (dapat diubah lewat environment variable `VITE_API_BASE_URL`).
+Buka `http://localhost:5173`.
+- **Akun Demo Default:** `hello@gmail.com` / `password123` (atau buat akun baru melalui halaman **Sign up**).
 
 ## Daftar Endpoint HTTP API (`backend/server.py`)
 | Method | Endpoint | Keterangan |
 | :--- | :--- | :--- |
 | `GET` | `/api/health` | Status layanan & daftar endpoint |
+| `POST` | `/api/auth/register` & `/api/auth/login` | Pendaftaran akun baru & login (token sesi + hash password) |
+| `GET` / `POST` | `/api/auth/me` & `/api/auth/logout` | Cek sesi aktif & logout |
 | `GET` | `/api/dashboard` | Ringkasan metrik inventaris peternakan |
-| `GET` / `POST` | `/api/ternak` | Ambil daftar / tambah data ternak |
-| `GET` / `PUT` / `DELETE` | `/api/ternak/{no}` | Ambil / ubah / hapus data ternak |
-| `GET` / `POST` | `/api/pakan` | Ambil daftar / tambah data pakan |
-| `GET` / `PUT` / `DELETE` | `/api/pakan/{no}` | Ambil / ubah / hapus data pakan |
-| `GET` / `POST` | `/api/kandang` | Ambil daftar / tambah data kandang |
-| `GET` / `PUT` / `DELETE` | `/api/kandang/{no}` | Ambil / ubah / hapus data kandang |
-| `GET` | `/api/incoming` | Ambil data barang masuk & tag order |
-| `PUT` | `/api/incoming/tags/{id}` | Perbarui jumlah tag pada item incoming |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/ternak`, `/api/pakan`, `/api/kandang` | CRUD inventaris utama |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/storage`, `/api/staff`, `/api/suppliers` | CRUD gudang, staf, dan pemasok |
+| `GET` / `PUT` / `POST` | `/api/incoming`, `/api/incoming/tags/{id}`, `/api/incoming/receive` | Alur 2-tahap penerimaan barang masuk ke inventaris |
+| `GET` | `/api/reports` & `/api/notifications` | Agregasi laporan inventaris, notifikasi stok, dan jadwal kalender |

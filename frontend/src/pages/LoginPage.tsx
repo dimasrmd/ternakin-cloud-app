@@ -1,15 +1,37 @@
 import React, { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "@/lib/auth";
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { login } = useAuth();
+
   const [email, setEmail] = useState("hello@gmail.com");
   const [password, setPassword] = useState("password123");
   const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [infoMsg, setInfoMsg] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const redirectTo =
+    (location.state as { from?: string } | null)?.from || "/dashboard";
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    navigate("/dashboard");
+    setErrorMsg(null);
+    setInfoMsg(null);
+    setSubmitting(true);
+    try {
+      await login(email, password);
+      navigate(redirectTo, { replace: true });
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Gagal login. Periksa akun Anda."
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -34,7 +56,22 @@ export default function LoginPage() {
             </Link>
           </div>
 
-          <form onSubmit={handleSubmit} className="flex w-full flex-col gap-8">
+          <form
+            onSubmit={(e) => void handleSubmit(e)}
+            className="flex w-full flex-col gap-8"
+          >
+            {errorMsg && (
+              <div className="rounded-[8px] border border-[#d4d4d8] bg-[#f4f4f5] px-4 py-2.5 text-[13px] font-medium text-[#09090b]">
+                {errorMsg}
+              </div>
+            )}
+
+            {infoMsg && (
+              <div className="rounded-[8px] border border-[#e4e4e7] bg-[#f8fafc] px-4 py-2.5 text-[13px] text-[#52525c]">
+                {infoMsg}
+              </div>
+            )}
+
             <div className="flex flex-col gap-4">
               {/* Email */}
               <div className="flex flex-col gap-2">
@@ -107,6 +144,11 @@ export default function LoginPage() {
                 <div className="text-right">
                   <button
                     type="button"
+                    onClick={() =>
+                      setInfoMsg(
+                        "Akun demo default: hello@gmail.com / password123, atau daftar akun baru melalui tab Sign up."
+                      )
+                    }
                     className="text-[16px] leading-[20px] tracking-[-0.3px] text-[#09090b] underline underline-offset-2 hover:text-[#52525c]"
                   >
                     Forgot Password?
@@ -128,13 +170,14 @@ export default function LoginPage() {
               <div className="flex flex-col items-center gap-4">
                 <button
                   type="submit"
-                  className="w-full rounded-[10px] bg-[#e4e4e7] px-8 py-3 text-center text-[16px] font-medium leading-[26px] tracking-[-0.6px] text-[#52525c] transition-colors hover:bg-[#d4d4d8] hover:text-[#09090b]"
+                  disabled={submitting}
+                  className="w-full rounded-[10px] bg-[#e4e4e7] px-8 py-3 text-center text-[16px] font-medium leading-[26px] tracking-[-0.6px] text-[#52525c] transition-colors hover:bg-[#d4d4d8] hover:text-[#09090b] disabled:opacity-60"
                 >
-                  Login
+                  {submitting ? "Memproses..." : "Login"}
                 </button>
                 <p className="text-center text-[16px] leading-[20px] tracking-[-0.3px]">
                   <span className="text-[#8e8e93]">
-                    Don’t have an account?{" "}
+                    Don&apos;t have an account?{" "}
                   </span>
                   <Link
                     to="/signup"

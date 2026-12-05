@@ -2,6 +2,21 @@ export const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"
 ).replace(/\/+$/, "");
 
+const AUTH_STORAGE_KEY = "ternakin_auth_session";
+
+export interface AuthUser {
+  id: number;
+  firstName: string;
+  lastName: string;
+  email: string;
+  role: string;
+}
+
+export interface AuthSession {
+  token: string;
+  user: AuthUser;
+}
+
 export interface TernakItem {
   no: number;
   kode: string;
@@ -36,6 +51,35 @@ export interface KandangItem {
   status: string;
 }
 
+export interface StorageItem {
+  no: number;
+  namaGudang: string;
+  area: string;
+  kategori: string;
+  kapasitasKg: number;
+  terpakaiKg: number;
+  status: string;
+  penanggungJawab: string;
+}
+
+export interface StaffItem {
+  no: number;
+  nama: string;
+  email: string;
+  role: string;
+  area: string;
+  status: string;
+}
+
+export interface SupplierItem {
+  no: number;
+  nama: string;
+  kontak: string;
+  alamat: string;
+  kategori: string;
+  status: string;
+}
+
 export interface IncomingReceiveItem {
   id: number;
   orderNo: string;
@@ -63,8 +107,25 @@ export interface IncomingTagItem {
 }
 
 export interface IncomingResponse {
-  itemsToReceive?: IncomingReceiveItem[];
-  tagItems?: IncomingTagItem[];
+  itemsToReceive: IncomingReceiveItem[];
+  tagItems: IncomingTagItem[];
+}
+
+export interface ReceiveIncomingPayload {
+  orderNo: string;
+  targetInventory: "pakan" | "ternak";
+  itemName: string;
+  qty: number;
+  jenis: string;
+  exp?: string;
+  vendor: string;
+  harga?: string;
+}
+
+export interface ReceiveIncomingResponse {
+  order: IncomingReceiveItem | null;
+  createdItem: PakanItem | TernakItem | null;
+  incoming: IncomingResponse;
 }
 
 export interface DashboardSummary {
@@ -72,10 +133,52 @@ export interface DashboardSummary {
   total_stok_pakan_kg?: number;
   total_kandang?: number;
   total_kapasitas_kandang?: number;
-  total_terisi_kandang?: number;
+  total_incoming?: number;
+  incoming_sending_count?: number;
 }
 
-export type ApiConnectionStatus = "loading" | "connected" | "offline";
+export interface ReportsData {
+  summary: {
+    totalTernak: number;
+    ternakSehat: number;
+    totalStokPakanKg: number;
+    pakanMenipisCount: number;
+    totalKandang: number;
+    totalKapasitasKandang: number;
+    totalStorageCapacityKg: number;
+    totalStorageUsedKg: number;
+    incomingSending: number;
+    incomingReceived: number;
+    totalStaff: number;
+    totalSuppliers: number;
+  };
+  ternak: TernakItem[];
+  pakan: PakanItem[];
+  kandang: KandangItem[];
+  incoming: IncomingReceiveItem[];
+  storage: StorageItem[];
+}
+
+export interface NotificationItem {
+  id: string;
+  type: "low_stock" | "incoming" | "storage";
+  title: string;
+  detail: string;
+  targetPath: string;
+}
+
+export interface CalendarEventItem {
+  id: string;
+  date: string;
+  category: string;
+  title: string;
+  targetPath: string;
+}
+
+export interface NotificationsResponse {
+  notifications: NotificationItem[];
+  calendarEvents: CalendarEventItem[];
+}
 
 interface ApiEnvelope<T> {
   status?: string;
@@ -83,31 +186,56 @@ interface ApiEnvelope<T> {
   data?: T;
 }
 
+export class ApiError extends Error {
+  statusCode: number;
+  constructor(statusCode: number, message: string) {
+    super(message);
+    this.statusCode = statusCode;
+  }
+}
+
+function getStoredToken(): string | null {
+  try {
+    const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as AuthSession;
+    return parsed?.token || null;
+  } catch {
+    return null;
+  }
+}
+
 async function httpRequest<T>(
   path: string,
   options: RequestInit = {}
 ): Promise<T> {
   const url = `${API_BASE_URL}${path}`;
+  const token = getStoredToken();
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    Accept: "application/json",
+    ...((options.headers as Record<string, string>) || {}),
+  };
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+
   const response = await fetch(url, {
     ...options,
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-      ...(options.headers || {}),
-    },
+    headers,
   });
 
   if (!response.ok) {
-    let errorDetail = `HTTP ${response.status}`;
+    let errorMsg = `HTTP ${response.status}`;
     try {
       const errBody = (await response.json()) as ApiEnvelope<unknown>;
       if (errBody?.message) {
-        errorDetail = `${errorDetail}: ${errBody.message}`;
+        errorMsg = errBody.message;
       }
     } catch {
-      // ignore JSON parse failure on error responses
+      // ignore non-JSON error body
     }
-    throw new Error(errorDetail);
+    throw new ApiError(response.status, errorMsg);
   }
 
   const raw = (await response.json()) as ApiEnvelope<T> | T;
@@ -123,6 +251,27 @@ async function httpRequest<T>(
 
   return raw as T;
 }
+
+export const authApi = {
+  login: (email: string, password: string) =>
+    httpRequest<AuthSession>("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    }),
+  register: (payload: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    password: string;
+    role?: string;
+  }) =>
+    httpRequest<AuthSession>("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  me: () => httpRequest<AuthUser>("/api/auth/me", { method: "GET" }),
+  logout: () => httpRequest<unknown>("/api/auth/logout", { method: "POST" }),
+};
 
 export const ternakApi = {
   list: () => httpRequest<TernakItem[]>("/api/ternak", { method: "GET" }),
@@ -184,9 +333,84 @@ export const kandangApi = {
     ),
 };
 
+export const storageApi = {
+  list: () => httpRequest<StorageItem[]>("/api/storage", { method: "GET" }),
+  create: (payload: Omit<StorageItem, "no"> & { no?: number }) =>
+    httpRequest<StorageItem>("/api/storage", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  update: (id: number | string, payload: Partial<StorageItem>) =>
+    httpRequest<StorageItem>(
+      `/api/storage/${encodeURIComponent(String(id))}`,
+      {
+        method: "PUT",
+        body: JSON.stringify(payload),
+      }
+    ),
+  remove: (id: number | string) =>
+    httpRequest<StorageItem>(
+      `/api/storage/${encodeURIComponent(String(id))}`,
+      {
+        method: "DELETE",
+      }
+    ),
+};
+
+export const staffApi = {
+  list: () => httpRequest<StaffItem[]>("/api/staff", { method: "GET" }),
+  create: (payload: Omit<StaffItem, "no"> & { no?: number }) =>
+    httpRequest<StaffItem>("/api/staff", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  update: (id: number | string, payload: Partial<StaffItem>) =>
+    httpRequest<StaffItem>(`/api/staff/${encodeURIComponent(String(id))}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  remove: (id: number | string) =>
+    httpRequest<StaffItem>(`/api/staff/${encodeURIComponent(String(id))}`, {
+      method: "DELETE",
+    }),
+};
+
+export const suppliersApi = {
+  list: () => httpRequest<SupplierItem[]>("/api/suppliers", { method: "GET" }),
+  create: (payload: Omit<SupplierItem, "no"> & { no?: number }) =>
+    httpRequest<SupplierItem>("/api/suppliers", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  update: (id: number | string, payload: Partial<SupplierItem>) =>
+    httpRequest<SupplierItem>(
+      `/api/suppliers/${encodeURIComponent(String(id))}`,
+      {
+        method: "PUT",
+        body: JSON.stringify(payload),
+      }
+    ),
+  remove: (id: number | string) =>
+    httpRequest<SupplierItem>(
+      `/api/suppliers/${encodeURIComponent(String(id))}`,
+      {
+        method: "DELETE",
+      }
+    ),
+};
+
 export const dashboardApi = {
   getSummary: () =>
     httpRequest<DashboardSummary>("/api/dashboard", { method: "GET" }),
+};
+
+export const reportsApi = {
+  get: () => httpRequest<ReportsData>("/api/reports", { method: "GET" }),
+};
+
+export const notificationsApi = {
+  get: () =>
+    httpRequest<NotificationsResponse>("/api/notifications", { method: "GET" }),
 };
 
 export const incomingApi = {
@@ -196,6 +420,11 @@ export const incomingApi = {
     httpRequest<IncomingTagItem>(`/api/incoming/tags/${id}`, {
       method: "PUT",
       body: JSON.stringify({ tags }),
+    }),
+  receive: (payload: ReceiveIncomingPayload) =>
+    httpRequest<ReceiveIncomingResponse>("/api/incoming/receive", {
+      method: "POST",
+      body: JSON.stringify(payload),
     }),
 };
 

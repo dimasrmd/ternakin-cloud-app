@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import ApiStatusBadge from "@/components/ApiStatusBadge";
+import { Link } from "react-router-dom";
 import AppShell from "@/components/AppShell";
 import {
   dashboardApi,
+  exportRowsToCsv,
   pakanApi,
-  type ApiConnectionStatus,
   type PakanItem,
 } from "@/lib/api";
 
@@ -152,13 +152,11 @@ export default function DashboardPage() {
   const [sortAsc, setSortAsc] = useState(true);
   const [transactions, setTransactions] =
     useState<PakanItem[]>(INITIAL_TRANSACTIONS);
-  const [apiStatus, setApiStatus] = useState<ApiConnectionStatus>("loading");
   const [reorderedItems, setReorderedItems] = useState<Record<string, boolean>>(
     {}
   );
 
   const loadDashboardData = useCallback(async () => {
-    setApiStatus("loading");
     try {
       const [, pakanData] = await Promise.all([
         dashboardApi.getSummary().catch(() => null),
@@ -167,9 +165,8 @@ export default function DashboardPage() {
       if (Array.isArray(pakanData)) {
         setTransactions(pakanData);
       }
-      setApiStatus("connected");
     } catch {
-      setApiStatus("offline");
+      // fallback ke data lokal jika backend offline
     }
   }, []);
 
@@ -375,6 +372,18 @@ export default function DashboardPage() {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
+                  onClick={() =>
+                    exportRowsToCsv(
+                      "dashboard-inventory-overview.csv",
+                      [
+                        { key: "fullDay", label: "Hari" },
+                        { key: "paid", label: "Paid Package" },
+                        { key: "incoming", label: "Incoming Package" },
+                        { key: "unpaid", label: "Unpaid Package" },
+                      ],
+                      WEEKLY_CHART_DATA
+                    )
+                  }
                   className="flex items-center gap-1.5 rounded-[6px] border border-[#e4e4e7] px-2.5 py-1 text-[12px] font-medium text-[#09090b] hover:bg-[#f4f4f5]"
                 >
                   <span>CSV</span>
@@ -388,6 +397,7 @@ export default function DashboardPage() {
                 </button>
                 <button
                   type="button"
+                  onClick={() => window.print()}
                   className="flex items-center gap-1.5 rounded-[6px] border border-[#e4e4e7] px-2.5 py-1 text-[12px] font-medium text-[#09090b] hover:bg-[#f4f4f5]"
                 >
                   <span>PDF</span>
@@ -522,12 +532,12 @@ export default function DashboardPage() {
                       </p>
                     </div>
                   </div>
-                  <button
-                    type="button"
+                  <Link
+                    to="/inventory/storage"
                     className="rounded-[6px] bg-[#d4d4d8] px-2.5 py-1 text-[12px] font-medium text-[#27272a] hover:bg-[#a1a1aa] hover:text-white"
                   >
                     Manage
-                  </button>
+                  </Link>
                 </div>
 
                 <div className="flex items-center justify-between gap-2 opacity-50">
@@ -547,8 +557,8 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            <button
-              type="button"
+            <Link
+              to="/reports"
               className="flex items-center justify-center gap-1 text-[12px] font-medium text-[#09090b] hover:text-[#52525c]"
             >
               <span>See More</span>
@@ -559,7 +569,7 @@ export default function DashboardPage() {
                 height={14}
                 className="size-3.5"
               />
-            </button>
+            </Link>
           </div>
         </section>
 
@@ -577,10 +587,6 @@ export default function DashboardPage() {
               <h2 className="text-[18px] font-semibold text-[#09090b]">
                 Order &amp; Transaction
               </h2>
-              <ApiStatusBadge
-                status={apiStatus}
-                onRetry={() => void loadDashboardData()}
-              />
             </div>
 
             <div className="flex items-center gap-2.5">

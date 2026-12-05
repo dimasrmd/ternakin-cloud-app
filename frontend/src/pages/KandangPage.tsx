@@ -1,14 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import ApiStatusBadge from "@/components/ApiStatusBadge";
 import AppShell from "@/components/AppShell";
 import InventoryToolbar from "@/components/InventoryToolbar";
 import TablePagination from "@/components/TablePagination";
-import {
-  exportRowsToCsv,
-  kandangApi,
-  type ApiConnectionStatus,
-  type KandangItem,
-} from "@/lib/api";
+import { exportRowsToCsv, kandangApi, type KandangItem } from "@/lib/api";
 
 const INITIAL_KANDANG: KandangItem[] = [
   {
@@ -43,11 +37,15 @@ export default function KandangPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedJenis, setSelectedJenis] = useState("");
   const [sortAsc, setSortAsc] = useState(true);
+  const [savedFilter, setSavedFilter] = useState("");
+  const [extraFilterOpen, setExtraFilterOpen] = useState(false);
+  const [selectedLokasi, setSelectedLokasi] = useState("");
+  const [selectedStatus, setSelectedStatus] = useState("");
+
   const [mode, setMode] = useState<"viewing" | "edit">("viewing");
   const [rows, setRows] = useState<KandangItem[]>(INITIAL_KANDANG);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
-  const [apiStatus, setApiStatus] = useState<ApiConnectionStatus>("loading");
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const [showAddForm, setShowAddForm] = useState(false);
@@ -58,15 +56,13 @@ export default function KandangPage() {
   const [editDraft, setEditDraft] = useState<KandangItem | null>(null);
 
   const loadKandang = useCallback(async () => {
-    setApiStatus("loading");
     try {
       const data = await kandangApi.list();
       if (Array.isArray(data)) {
         setRows(data);
       }
-      setApiStatus("connected");
     } catch {
-      setApiStatus("offline");
+      // fallback data lokal
     }
   }, []);
 
@@ -78,6 +74,10 @@ export default function KandangPage() {
     new Set(["Sapi", "Ayam", "Kambing", ...rows.map((r) => r.jenis)])
   ).filter(Boolean);
 
+  const lokasiOptions = Array.from(
+    new Set(rows.map((r) => r.lokasi))
+  ).filter(Boolean);
+
   const filtered = rows
     .filter((r) => {
       const matchesQuery =
@@ -85,7 +85,23 @@ export default function KandangPage() {
           .toLowerCase()
           .includes(searchQuery.toLowerCase());
       const matchesJenis = selectedJenis ? r.jenis === selectedJenis : true;
-      return matchesQuery && matchesJenis;
+      const matchesLokasi = selectedLokasi ? r.lokasi === selectedLokasi : true;
+      const matchesStatus = selectedStatus ? r.status === selectedStatus : true;
+      const matchesSaved =
+        savedFilter === "aktif"
+          ? r.status === "Aktif"
+          : savedFilter === "kapasitas_besar"
+            ? r.kapasitas >= 20
+            : savedFilter === "area_utara"
+              ? r.lokasi.toLowerCase().includes("utara")
+              : true;
+      return (
+        matchesQuery &&
+        matchesJenis &&
+        matchesLokasi &&
+        matchesStatus &&
+        matchesSaved
+      );
     })
     .sort((a, b) =>
       sortAsc ? a.nama.localeCompare(b.nama) : b.nama.localeCompare(a.nama)
@@ -114,12 +130,10 @@ export default function KandangPage() {
     try {
       const created = await kandangApi.create(payload);
       setRows((prev) => [...prev, created ?? payload]);
-      setApiStatus("connected");
-      setFeedback(`Data kandang ${payload.nama} ditambahkan via HTTP POST.`);
+      setFeedback(`Data kandang ${payload.nama} berhasil ditambahkan.`);
     } catch {
       setRows((prev) => [...prev, payload]);
-      setApiStatus("offline");
-      setFeedback(`Mode offline: data ${payload.nama} ditambahkan lokal.`);
+      setFeedback(`Data kandang ${payload.nama} ditambahkan (lokal).`);
     }
     setShowAddForm(false);
   };
@@ -136,14 +150,12 @@ export default function KandangPage() {
       setRows((prev) =>
         prev.map((r) => (r.no === editingNo ? (updated ?? editDraft) : r))
       );
-      setApiStatus("connected");
-      setFeedback(`Data kandang ${editDraft.nama} diperbarui via HTTP PUT.`);
+      setFeedback(`Data kandang ${editDraft.nama} berhasil diperbarui.`);
     } catch {
       setRows((prev) =>
         prev.map((r) => (r.no === editingNo ? editDraft : r))
       );
-      setApiStatus("offline");
-      setFeedback(`Mode offline: data ${editDraft.nama} diperbarui lokal.`);
+      setFeedback(`Data kandang ${editDraft.nama} diperbarui (lokal).`);
     }
     setEditingNo(null);
     setEditDraft(null);
@@ -153,12 +165,10 @@ export default function KandangPage() {
     try {
       await kandangApi.remove(row.no);
       setRows((prev) => prev.filter((r) => r.no !== row.no));
-      setApiStatus("connected");
-      setFeedback(`Data kandang ${row.nama} dihapus via HTTP DELETE.`);
+      setFeedback(`Data kandang ${row.nama} berhasil dihapus.`);
     } catch {
       setRows((prev) => prev.filter((r) => r.no !== row.no));
-      setApiStatus("offline");
-      setFeedback(`Mode offline: data ${row.nama} dihapus lokal.`);
+      setFeedback(`Data kandang ${row.nama} dihapus (lokal).`);
     }
   };
 
@@ -175,6 +185,15 @@ export default function KandangPage() {
       ],
       filtered
     );
+  };
+
+  const resetAllFilters = () => {
+    setSearchQuery("");
+    setSelectedJenis("");
+    setSavedFilter("");
+    setSelectedLokasi("");
+    setSelectedStatus("");
+    setCurrentPage(1);
   };
 
   return (
@@ -200,43 +219,96 @@ export default function KandangPage() {
           }}
           sortAsc={sortAsc}
           onToggleSort={() => setSortAsc((p) => !p)}
+          savedFilters={[
+            { label: "Kandang Aktif", value: "aktif" },
+            { label: "Kapasitas ≥ 20", value: "kapasitas_besar" },
+            { label: "Area Utara", value: "area_utara" },
+          ]}
+          selectedSavedFilter={savedFilter}
+          onSavedFilterChange={(val) => {
+            setSavedFilter(val);
+            setCurrentPage(1);
+          }}
+          extraFilterOpen={extraFilterOpen}
+          onToggleExtraFilter={() => setExtraFilterOpen((p) => !p)}
+          hasActiveExtraFilter={Boolean(
+            selectedLokasi || selectedStatus || savedFilter
+          )}
         />
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center rounded-[10px] bg-[#e4e4e7] p-0.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("viewing");
-                  setEditingNo(null);
-                  setEditDraft(null);
+        {extraFilterOpen && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#e4e4e7] bg-[#f8fafc] px-4 py-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-[13px] font-medium text-[#52525c]">
+                Filter Lanjutan:
+              </span>
+              <select
+                value={selectedLokasi}
+                onChange={(e) => {
+                  setSelectedLokasi(e.target.value);
+                  setCurrentPage(1);
                 }}
-                className={`rounded-[8px] px-3 py-2 text-[14px] font-medium transition-colors ${
-                  mode === "viewing"
-                    ? "bg-[#d4d4d8] text-[#09090b]"
-                    : "text-[#71717b] hover:text-[#09090b]"
-                }`}
+                className="rounded-[8px] border border-[#d4d4d8] bg-white px-3 py-1.5 text-[13px] text-[#09090b] focus:outline-none"
               >
-                Viewing
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode("edit")}
-                className={`rounded-[8px] px-3 py-2 text-[14px] font-medium transition-colors ${
-                  mode === "edit"
-                    ? "bg-[#d4d4d8] text-[#09090b]"
-                    : "text-[#71717b] hover:text-[#09090b]"
-                }`}
+                <option value="">Semua Lokasi</option>
+                {lokasiOptions.map((l) => (
+                  <option key={l} value={l}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={selectedStatus}
+                onChange={(e) => {
+                  setSelectedStatus(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="rounded-[8px] border border-[#d4d4d8] bg-white px-3 py-1.5 text-[13px] text-[#09090b] focus:outline-none"
               >
-                Edit
-              </button>
+                <option value="">Semua Status</option>
+                <option value="Aktif">Aktif</option>
+                <option value="Perawatan">Perawatan</option>
+                <option value="Nonaktif">Nonaktif</option>
+              </select>
             </div>
+            <button
+              type="button"
+              onClick={resetAllFilters}
+              className="rounded-[8px] bg-[#e4e4e7] px-3 py-1.5 text-[13px] font-medium text-[#27272a] hover:bg-[#d4d4d8]"
+            >
+              Reset Filter
+            </button>
+          </div>
+        )}
 
-            <ApiStatusBadge
-              status={apiStatus}
-              onRetry={() => void loadKandang()}
-            />
+        <div className="flex items-center justify-between">
+          <div className="flex items-center rounded-[10px] bg-[#e4e4e7] p-0.5">
+            <button
+              type="button"
+              onClick={() => {
+                setMode("viewing");
+                setEditingNo(null);
+                setEditDraft(null);
+              }}
+              className={`rounded-[8px] px-3 py-2 text-[14px] font-medium transition-colors ${
+                mode === "viewing"
+                  ? "bg-[#d4d4d8] text-[#09090b]"
+                  : "text-[#71717b] hover:text-[#09090b]"
+              }`}
+            >
+              Viewing
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("edit")}
+              className={`rounded-[8px] px-3 py-2 text-[14px] font-medium transition-colors ${
+                mode === "edit"
+                  ? "bg-[#d4d4d8] text-[#09090b]"
+                  : "text-[#71717b] hover:text-[#09090b]"
+              }`}
+            >
+              Edit
+            </button>
           </div>
 
           <button
@@ -323,7 +395,7 @@ export default function KandangPage() {
               type="submit"
               className="rounded-[8px] bg-[#09090b] px-4 py-2 text-[14px] font-medium text-white transition-colors hover:bg-[#27272a]"
             >
-              Simpan (POST)
+              Simpan
             </button>
           </form>
         )}

@@ -1,20 +1,50 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "@/lib/auth";
 
 export default function SignupPage() {
   const navigate = useNavigate();
-  const [firstName, setFirstName] = useState("John");
-  const [lastName, setLastName] = useState("Doe");
-  const [email, setEmail] = useState("hello@gmail.com");
-  const [password, setPassword] = useState("password123");
-  const [confirmPassword, setConfirmPassword] = useState("password123");
+  const { register } = useAuth();
+
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [agreed, setAgreed] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    navigate("/dashboard");
+    setErrorMsg(null);
+
+    if (password.length < 6) {
+      setErrorMsg("Password minimal 6 karakter.");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setErrorMsg("Konfirmasi password tidak cocok.");
+      return;
+    }
+    if (!agreed) {
+      setErrorMsg("Silakan centang persetujuan Terms and Policies terlebih dahulu.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await register({ firstName, lastName, email, password });
+      navigate("/dashboard", { replace: true });
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Gagal membuat akun baru."
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -39,19 +69,28 @@ export default function SignupPage() {
             </span>
           </div>
 
-          <form onSubmit={handleSubmit} className="flex w-full flex-col gap-6">
+          <form
+            onSubmit={(e) => void handleSubmit(e)}
+            className="flex w-full flex-col gap-6"
+          >
+            {errorMsg && (
+              <div className="rounded-[8px] border border-[#d4d4d8] bg-[#f4f4f5] px-4 py-2.5 text-[13px] font-medium text-[#09090b]">
+                {errorMsg}
+              </div>
+            )}
+
             {/* First & Last Name */}
             <div className="grid grid-cols-2 gap-6">
               <div className="flex flex-col gap-2">
                 <label
-                  htmlFor="first-name"
+                  htmlFor="signup-first"
                   className="text-[12px] leading-[20px] tracking-[-0.3px] text-[#8e8e93]"
                 >
                   First Name
                 </label>
-                <div className="border-b border-black/40 pb-3">
+                <div className="border-b border-black/40 pb-3.5">
                   <input
-                    id="first-name"
+                    id="signup-first"
                     type="text"
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
@@ -61,16 +100,17 @@ export default function SignupPage() {
                   />
                 </div>
               </div>
+
               <div className="flex flex-col gap-2">
                 <label
-                  htmlFor="last-name"
+                  htmlFor="signup-last"
                   className="text-[12px] leading-[20px] tracking-[-0.3px] text-[#8e8e93]"
                 >
                   Last Name
                 </label>
-                <div className="border-b border-black/40 pb-3">
+                <div className="border-b border-black/40 pb-3.5">
                   <input
-                    id="last-name"
+                    id="signup-last"
                     type="text"
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
@@ -131,7 +171,7 @@ export default function SignupPage() {
                   type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="********"
+                  placeholder="Minimal 6 karakter"
                   className="w-full bg-transparent text-[16px] leading-[26px] tracking-[-0.6px] text-[#09090b] placeholder:text-[#8e8e93] focus:outline-none"
                   required
                 />
@@ -146,7 +186,7 @@ export default function SignupPage() {
                     alt=""
                     width={24}
                     height={24}
-                    className="size-6"
+                    className={`size-6 ${showPassword ? "opacity-100" : "opacity-80"}`}
                   />
                 </button>
               </div>
@@ -155,10 +195,10 @@ export default function SignupPage() {
             {/* Confirm Password */}
             <div className="flex flex-col gap-2">
               <label
-                htmlFor="signup-confirm-password"
+                htmlFor="signup-confirm"
                 className="text-[12px] leading-[20px] tracking-[-0.3px] text-[#8e8e93]"
               >
-                Password
+                Confirm Password
               </label>
               <div className="flex items-center gap-6 border-b border-black/40 pb-3.5">
                 <img
@@ -169,11 +209,11 @@ export default function SignupPage() {
                   className="h-[21px] w-4 shrink-0"
                 />
                 <input
-                  id="signup-confirm-password"
+                  id="signup-confirm"
                   type={showConfirm ? "text" : "password"}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="********"
+                  placeholder="Ulangi password"
                   className="w-full bg-transparent text-[16px] leading-[26px] tracking-[-0.6px] text-[#09090b] placeholder:text-[#8e8e93] focus:outline-none"
                   required
                 />
@@ -188,41 +228,25 @@ export default function SignupPage() {
                     alt=""
                     width={24}
                     height={24}
-                    className="size-6"
+                    className={`size-6 ${showConfirm ? "opacity-100" : "opacity-80"}`}
                   />
                 </button>
               </div>
             </div>
 
-            {/* Terms checkbox */}
-            <div className="flex flex-col gap-3 pt-1">
-              <label className="flex cursor-pointer items-center gap-2.5 text-[13px] text-[#52525c]">
+            {/* Agreement */}
+            <div className="flex flex-col gap-3">
+              <label className="flex cursor-pointer items-center gap-2.5 text-[14px] leading-[20px] tracking-[-0.3px] text-[#52525c]">
                 <input
                   type="checkbox"
                   checked={agreed}
                   onChange={(e) => setAgreed(e.target.checked)}
-                  className="sr-only"
+                  className="size-4 accent-[#09090b]"
                 />
-                <span className="flex size-5 shrink-0 items-center justify-center">
-                  {agreed ? (
-                    <span className="flex size-4 items-center justify-center rounded-[3px] bg-[#09090b] text-[11px] text-white">
-                      ✓
-                    </span>
-                  ) : (
-                    <img
-                      src="/assets/imgTablerIconSquare.svg"
-                      alt=""
-                      width={20}
-                      height={20}
-                      className="size-5"
-                    />
-                  )}
-                </span>
                 <span>
                   By checking this box you agree to the terms and policies
                 </span>
               </label>
-
               <p className="text-[14px] leading-[20px] tracking-[-0.3px] text-[#09090b]">
                 This page is protected by reCAPTCHA. By signing up you agreed to
                 our{" "}
@@ -236,9 +260,10 @@ export default function SignupPage() {
             <div className="flex flex-col items-center gap-4 pt-2">
               <button
                 type="submit"
-                className="w-full rounded-[10px] bg-[#e4e4e7] px-8 py-3 text-center text-[16px] font-medium leading-[26px] tracking-[-0.6px] text-[#52525c] transition-colors hover:bg-[#d4d4d8] hover:text-[#09090b]"
+                disabled={submitting}
+                className="w-full rounded-[10px] bg-[#e4e4e7] px-8 py-3 text-center text-[16px] font-medium leading-[26px] tracking-[-0.6px] text-[#52525c] transition-colors hover:bg-[#d4d4d8] hover:text-[#09090b] disabled:opacity-60"
               >
-                Sign up
+                {submitting ? "Membuat akun..." : "Sign up"}
               </button>
               <p className="text-center text-[16px] leading-[20px] tracking-[-0.3px]">
                 <span className="text-[#8e8e93]">

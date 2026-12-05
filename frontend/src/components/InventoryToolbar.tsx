@@ -1,4 +1,11 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { incomingApi } from "@/lib/api";
+
+export interface SavedFilterOption {
+  label: string;
+  value: string;
+}
 
 interface InventoryToolbarProps {
   searchQuery: string;
@@ -9,6 +16,12 @@ interface InventoryToolbarProps {
   onFilterChange?: (val: string) => void;
   sortAsc?: boolean;
   onToggleSort?: () => void;
+  savedFilters?: SavedFilterOption[];
+  selectedSavedFilter?: string;
+  onSavedFilterChange?: (val: string) => void;
+  extraFilterOpen?: boolean;
+  onToggleExtraFilter?: () => void;
+  hasActiveExtraFilter?: boolean;
   incomingCount?: number;
 }
 
@@ -21,8 +34,39 @@ export default function InventoryToolbar({
   onFilterChange,
   sortAsc = true,
   onToggleSort,
-  incomingCount = 2,
+  savedFilters = [],
+  selectedSavedFilter = "",
+  onSavedFilterChange,
+  extraFilterOpen = false,
+  onToggleExtraFilter,
+  hasActiveExtraFilter = false,
+  incomingCount,
 }: InventoryToolbarProps) {
+  const [liveIncomingCount, setLiveIncomingCount] = useState<number>(2);
+
+  useEffect(() => {
+    if (typeof incomingCount === "number") return;
+    let active = true;
+    incomingApi
+      .list()
+      .then((res) => {
+        if (!active || !Array.isArray(res?.itemsToReceive)) return;
+        const sendingCount = res.itemsToReceive.filter(
+          (item) => item.status === "Sending"
+        ).length;
+        setLiveIncomingCount(sendingCount);
+      })
+      .catch(() => {
+        // fallback ke nilai default jika backend offline
+      });
+    return () => {
+      active = false;
+    };
+  }, [incomingCount]);
+
+  const badgeCount =
+    typeof incomingCount === "number" ? incomingCount : liveIncomingCount;
+
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex min-w-[220px] flex-1 items-center gap-3 rounded-[8px] bg-[#d4d4d8]/60 px-3 py-2.5">
@@ -43,6 +87,7 @@ export default function InventoryToolbar({
       </div>
 
       <div className="flex flex-wrap items-center gap-2.5">
+        {/* Dropdown Filter Utama */}
         <div className="relative flex items-center gap-2 rounded-[8px] bg-[#d4d4d8]/75 px-3 py-2.5 text-[14px] font-medium text-[#52525c]">
           <img
             src="/assets/imgTablerIconFilter2.svg"
@@ -73,10 +118,11 @@ export default function InventoryToolbar({
             alt=""
             width={16}
             height={16}
-            className="pointer-events-none size-4 shrink-0"
+            className="pointer-events-none -ml-4 size-4 shrink-0"
           />
         </div>
 
+        {/* Tombol Sort A-Z / Z-A */}
         <button
           type="button"
           onClick={onToggleSort}
@@ -95,28 +141,51 @@ export default function InventoryToolbar({
             alt=""
             width={16}
             height={16}
-            className="size-4 shrink-0"
+            className={`size-4 shrink-0 transition-transform ${
+              sortAsc ? "" : "rotate-180"
+            }`}
           />
         </button>
 
-        <button
-          type="button"
-          className="flex items-center gap-2 rounded-[8px] bg-[#d4d4d8]/75 px-3 py-2.5 text-[14px] font-medium text-[#52525c] transition-colors hover:bg-[#d4d4d8]"
-        >
-          <span>Saved Filters</span>
+        {/* Dropdown Saved Filters */}
+        <div className="relative flex items-center gap-2 rounded-[8px] bg-[#d4d4d8]/75 px-3 py-2.5 text-[14px] font-medium text-[#52525c]">
+          {savedFilters.length > 0 && onSavedFilterChange ? (
+            <select
+              value={selectedSavedFilter}
+              onChange={(e) => onSavedFilterChange(e.target.value)}
+              className="cursor-pointer appearance-none bg-transparent pr-5 text-[14px] font-medium text-[#52525c] focus:outline-none"
+              aria-label="Saved Filters"
+            >
+              <option value="">Saved Filters</option>
+              {savedFilters.map((preset) => (
+                <option key={preset.value} value={preset.value}>
+                  {preset.label}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span>Saved Filters</span>
+          )}
           <img
             src="/assets/imgTablerIconChevronDown1.svg"
             alt=""
             width={16}
             height={16}
-            className="size-4 shrink-0"
+            className="pointer-events-none -ml-4 size-4 shrink-0"
           />
-        </button>
+        </div>
 
+        {/* Tombol Ikon Filter Lanjutan */}
         <button
           type="button"
-          aria-label="Filter"
-          className="flex items-center justify-center rounded-[8px] bg-[#d4d4d8]/75 p-2.5 text-[#52525c] transition-colors hover:bg-[#d4d4d8]"
+          onClick={onToggleExtraFilter}
+          aria-label="Filter lanjutan"
+          title="Filter lanjutan & Reset"
+          className={`relative flex items-center justify-center rounded-[8px] p-2.5 text-[#52525c] transition-colors hover:bg-[#d4d4d8] ${
+            extraFilterOpen || hasActiveExtraFilter
+              ? "bg-[#9f9fa9]/60 text-[#09090b]"
+              : "bg-[#d4d4d8]/75"
+          }`}
         >
           <img
             src="/assets/imgTablerIconFilter.svg"
@@ -125,14 +194,18 @@ export default function InventoryToolbar({
             height={20}
             className="size-5 shrink-0"
           />
+          {hasActiveExtraFilter && (
+            <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-[#09090b]" />
+          )}
         </button>
 
+        {/* Shortcut & Counter Dinamis Incoming Items */}
         <Link
           to="/inventory/incoming"
           className="flex items-center gap-2 rounded-[8px] bg-[#d4d4d8]/75 px-3 py-2 text-[14px] font-medium text-[#52525c] transition-colors hover:bg-[#d4d4d8]"
         >
           <span className="flex size-6 items-center justify-center rounded-[4px] bg-white text-[13px] font-semibold text-[#09090b]">
-            {incomingCount}
+            {badgeCount}
           </span>
           <span>Incoming Items</span>
         </Link>

@@ -18,3 +18,10 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans);
 }
+
+select.appearance-none {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  background-image: none;
+}

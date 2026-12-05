@@ -1,9 +1,31 @@
 from http.server import BaseHTTPRequestHandler, HTTPServer
+import hashlib
 import json
+import secrets
 from urllib.parse import unquote, urlparse
 
+
+def _hash_password(password: str) -> str:
+    return hashlib.sha256(f"ternakin-salt::{password}".encode("utf-8")).hexdigest()
+
+
+# Akun default untuk demo + penyimpanan akun baru dari halaman Sign Up
+USERS_STORE = [
+    {
+        "id": 1,
+        "firstName": "Borjuis",
+        "lastName": "Botatuli",
+        "email": "hello@gmail.com",
+        "passwordHash": _hash_password("password123"),
+        "role": "Inventory Manager",
+    }
+]
+NEXT_USER_ID = 2
+
+# Token sesi aktif: token -> user dict (tanpa passwordHash)
+SESSIONS = {}
+
 # Penyimpanan data in-memory (tanpa database, sesuai tahap cicilan Tugas 11)
-# Struktur field diselaraskan 100% dengan Front-End React (Tugas 9 & 11)
 DATA_STORE = {
     "ternak": [
         {
@@ -70,7 +92,7 @@ DATA_STORE = {
             "no": 3,
             "nama": "Jerami Kering",
             "jenis": "Hijauan",
-            "stok": 180,
+            "stok": 90,
             "stokMin": 100,
             "satuan": "kg",
             "harga": "Rp 2500",
@@ -96,6 +118,90 @@ DATA_STORE = {
             "status": "Aktif",
         },
     ],
+    "storage": [
+        {
+            "no": 1,
+            "namaGudang": "Gudang Pakan Utama",
+            "area": "Area Utara",
+            "kategori": "Pakan",
+            "kapasitasKg": 1000,
+            "terpakaiKg": 541,
+            "status": "Tersedia",
+            "penanggungJawab": "Borjuis Botatuli",
+        },
+        {
+            "no": 2,
+            "namaGudang": "Gudang Hijauan & Jerami",
+            "area": "Area Selatan",
+            "kategori": "Hijauan",
+            "kapasitasKg": 800,
+            "terpakaiKg": 620,
+            "status": "Hampir Penuh",
+            "penanggungJawab": "Rina Kusuma",
+        },
+        {
+            "no": 3,
+            "namaGudang": "Ruang Obat & Vitamin",
+            "area": "Area Tengah",
+            "kategori": "Kesehatan",
+            "kapasitasKg": 250,
+            "terpakaiKg": 85,
+            "status": "Tersedia",
+            "penanggungJawab": "Budi Santoso",
+        },
+    ],
+    "staff": [
+        {
+            "no": 1,
+            "nama": "Borjuis Botatuli",
+            "email": "hello@gmail.com",
+            "role": "Inventory Manager",
+            "area": "Area Utara",
+            "status": "Aktif",
+        },
+        {
+            "no": 2,
+            "nama": "Rina Kusuma",
+            "email": "rina@ternakin.id",
+            "role": "Warehouse Staff",
+            "area": "Area Selatan",
+            "status": "Aktif",
+        },
+        {
+            "no": 3,
+            "nama": "Budi Santoso",
+            "email": "budi@ternakin.id",
+            "role": "System Administrator",
+            "area": "Kantor Utama",
+            "status": "Aktif",
+        },
+    ],
+    "suppliers": [
+        {
+            "no": 1,
+            "nama": "Jamrud",
+            "kontak": "0812-3456-7890",
+            "alamat": "Purwokerto Barat",
+            "kategori": "Konsentrat",
+            "status": "Aktif",
+        },
+        {
+            "no": 2,
+            "nama": "Hengki",
+            "kontak": "0813-9876-5432",
+            "alamat": "Banyumas",
+            "kategori": "Pakan & Hijauan",
+            "status": "Aktif",
+        },
+        {
+            "no": 3,
+            "nama": "Rico Lubis",
+            "kontak": "0857-2233-4455",
+            "alamat": "Cilacap",
+            "kategori": "Logistik & Pakan",
+            "status": "Aktif",
+        },
+    ],
 }
 
 INCOMING_STORE = {
@@ -115,26 +221,26 @@ INCOMING_STORE = {
         {
             "id": 2,
             "orderNo": "67679",
-            "type": "Subscription",
+            "type": "Restock",
             "orderDate": "16/11/2026",
             "estDelivery": "18/11/2026",
             "dueDate": "19/11/2026",
             "status": "Sending",
             "weight": "5kg",
-            "vendor": "Rico Lubis",
-            "qty": 20,
+            "vendor": "Jamrud",
+            "qty": 25,
         },
         {
             "id": 3,
             "orderNo": "67680",
-            "type": "Subscription",
-            "orderDate": "16/11/2026",
-            "estDelivery": "18/11/2026",
-            "dueDate": "19/11/2026",
-            "status": "Sending",
-            "weight": "5kg",
-            "vendor": "Rico Lubis",
-            "qty": 20,
+            "type": "One-Time",
+            "orderDate": "17/11/2026",
+            "estDelivery": "20/11/2026",
+            "dueDate": "22/11/2026",
+            "status": "Pending",
+            "weight": "10kg",
+            "vendor": "Hengki",
+            "qty": 15,
         },
     ],
     "tagItems": [
@@ -152,41 +258,52 @@ INCOMING_STORE = {
         },
         {
             "id": 2,
-            "tags": 2,
+            "tags": 3,
             "orderNo": "67679",
-            "productCode": "TS-PM0",
-            "description": "Dedak Ayam",
-            "width": "200cm",
+            "productCode": "TS-KS1",
+            "description": "Konsentrat Sapi",
+            "width": "180cm",
             "length": "-",
-            "pcs": "6pcs",
+            "pcs": "10pcs",
             "weight": "5kg",
-            "totalUnitCost": "Rp 20.000/pcs",
+            "totalUnitCost": "Rp 30.000/pcs",
         },
         {
             "id": 3,
-            "tags": 2,
+            "tags": 1,
             "orderNo": "67680",
-            "productCode": "TS-PM0",
-            "description": "Dedak Ayam",
-            "width": "200cm",
+            "productCode": "TS-JR2",
+            "description": "Jerami Kering",
+            "width": "220cm",
             "length": "-",
-            "pcs": "6pcs",
-            "weight": "5kg",
-            "totalUnitCost": "Rp 20.000/pcs",
+            "pcs": "5pcs",
+            "weight": "10kg",
+            "totalUnitCost": "Rp 15.000/pcs",
         },
     ],
 }
 
-# Counter auto-increment agar nomor unik tidak pernah bentrok setelah DELETE
 NEXT_NO = {
     "ternak": 4,
     "pakan": 4,
     "kandang": 3,
+    "storage": 4,
+    "staff": 4,
+    "suppliers": 4,
 }
 
 
+def _public_user(user: dict) -> dict:
+    return {
+        "id": user["id"],
+        "firstName": user["firstName"],
+        "lastName": user["lastName"],
+        "email": user["email"],
+        "role": user.get("role", "Warehouse Staff"),
+    }
+
+
 def _match_item(entity, item, identifier):
-    """Mencocokkan item berdasarkan `no` (int/str) atau `kode` (khusus ternak)."""
     if str(item.get("no")) == str(identifier):
         return True
     if entity == "ternak" and str(item.get("kode", "")).lower() == str(identifier).lower():
@@ -194,16 +311,141 @@ def _match_item(entity, item, identifier):
     return False
 
 
+def _build_notifications():
+    notifications = []
+    calendar_events = []
+    nid = 1
+
+    for p in DATA_STORE["pakan"]:
+        stok = int(p.get("stok", 0))
+        stok_min = int(p.get("stokMin", 0))
+        if stok <= stok_min:
+            notifications.append(
+                {
+                    "id": f"notif-{nid}",
+                    "type": "low_stock",
+                    "title": f"Stok {p['nama']} menipis",
+                    "detail": f"Tersisa {stok} {p.get('satuan', 'kg')} (minimum {stok_min} {p.get('satuan', 'kg')})",
+                    "targetPath": "/inventory/pakan",
+                }
+            )
+            nid += 1
+
+        if p.get("exp"):
+            calendar_events.append(
+                {
+                    "id": f"cal-exp-{p['no']}",
+                    "date": p["exp"],
+                    "category": "Kedaluwarsa Pakan",
+                    "title": f"{p['nama']} ({p['stok']} {p.get('satuan', 'kg')})",
+                    "targetPath": "/inventory/pakan",
+                }
+            )
+
+    sending_orders = [
+        it for it in INCOMING_STORE["itemsToReceive"] if it.get("status") == "Sending"
+    ]
+    if sending_orders:
+        notifications.append(
+            {
+                "id": f"notif-{nid}",
+                "type": "incoming",
+                "title": f"{len(sending_orders)} pesanan Incoming sedang dikirim",
+                "detail": "Periksa tab Incoming untuk membuat tag & menerima stok.",
+                "targetPath": "/inventory/incoming",
+            }
+        )
+        nid += 1
+
+    for inc in INCOMING_STORE["itemsToReceive"]:
+        if inc.get("status") != "Received":
+            calendar_events.append(
+                {
+                    "id": f"cal-inc-{inc['id']}",
+                    "date": inc.get("estDelivery", "-"),
+                    "category": f"Pengiriman ({inc.get('status')})",
+                    "title": f"Order #{inc['orderNo']} — {inc['vendor']} ({inc['qty']} unit)",
+                    "targetPath": "/inventory/incoming",
+                }
+            )
+
+    for s in DATA_STORE["storage"]:
+        cap = int(s.get("kapasitasKg", 1)) or 1
+        used = int(s.get("terpakaiKg", 0))
+        if used / cap >= 0.75:
+            notifications.append(
+                {
+                    "id": f"notif-{nid}",
+                    "type": "storage",
+                    "title": f"{s['namaGudang']} hampir penuh",
+                    "detail": f"Terpakai {used}/{cap} kg ({round((used / cap) * 100)}%)",
+                    "targetPath": "/inventory/storage",
+                }
+            )
+            nid += 1
+
+    return {
+        "notifications": notifications,
+        "calendarEvents": calendar_events,
+    }
+
+
+def _build_reports():
+    total_ternak = len(DATA_STORE["ternak"])
+    ternak_sehat = sum(
+        1 for t in DATA_STORE["ternak"] if str(t.get("status", "")).lower() == "sehat"
+    )
+    total_stok_pakan = sum(int(p.get("stok", 0)) for p in DATA_STORE["pakan"])
+    pakan_menipis = [
+        p for p in DATA_STORE["pakan"] if int(p.get("stok", 0)) <= int(p.get("stokMin", 0))
+    ]
+    total_kandang = len(DATA_STORE["kandang"])
+    total_kapasitas_kandang = sum(int(k.get("kapasitas", 0)) for k in DATA_STORE["kandang"])
+    total_storage_cap = sum(int(s.get("kapasitasKg", 0)) for s in DATA_STORE["storage"])
+    total_storage_used = sum(int(s.get("terpakaiKg", 0)) for s in DATA_STORE["storage"])
+    incoming_sending = sum(
+        1 for i in INCOMING_STORE["itemsToReceive"] if i.get("status") == "Sending"
+    )
+    incoming_received = sum(
+        1 for i in INCOMING_STORE["itemsToReceive"] if i.get("status") == "Received"
+    )
+
+    return {
+        "summary": {
+            "totalTernak": total_ternak,
+            "ternakSehat": ternak_sehat,
+            "totalStokPakanKg": total_stok_pakan,
+            "pakanMenipisCount": len(pakan_menipis),
+            "totalKandang": total_kandang,
+            "totalKapasitasKandang": total_kapasitas_kandang,
+            "totalStorageCapacityKg": total_storage_cap,
+            "totalStorageUsedKg": total_storage_used,
+            "incomingSending": incoming_sending,
+            "incomingReceived": incoming_received,
+            "totalStaff": len(DATA_STORE["staff"]),
+            "totalSuppliers": len(DATA_STORE["suppliers"]),
+        },
+        "ternak": DATA_STORE["ternak"],
+        "pakan": DATA_STORE["pakan"],
+        "kandang": DATA_STORE["kandang"],
+        "incoming": INCOMING_STORE["itemsToReceive"],
+        "storage": DATA_STORE["storage"],
+    }
+
+
 class TernakinHTTPHandler(BaseHTTPRequestHandler):
     def _send_json(self, status_code, payload):
         self.send_response(status_code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
-        # Mengizinkan komunikasi HTTP lintas-origin dari Front-End React (Vite)
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, Accept")
+        self.send_header(
+            "Access-Control-Allow-Headers", "Content-Type, Accept, Authorization"
+        )
         self.end_headers()
-        self.wfile.write(json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8"))
+        self.wfile.write(
+            json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8")
+        )
 
     def _read_json_body(self):
         content_length = int(self.headers.get("Content-Length", 0))
@@ -217,11 +459,15 @@ class TernakinHTTPHandler(BaseHTTPRequestHandler):
         parts = [unquote(p) for p in path.split("/") if p]
         return parts
 
-    # Menangani preflight request HTTP OPTIONS (CORS) dari browser
+    def _get_bearer_token(self):
+        auth = self.headers.get("Authorization", "")
+        if auth.startswith("Bearer "):
+            return auth[7:].strip()
+        return ""
+
     def do_OPTIONS(self):
         self._send_json(200, {"status": "ok"})
 
-    # READ (GET): Health check, ringkasan dashboard, incoming, atau entitas inventaris
     def do_GET(self):
         parts = self._parse_route()
 
@@ -233,16 +479,37 @@ class TernakinHTTPHandler(BaseHTTPRequestHandler):
                     "service": "Ternakin Back-End HTTP/JSON API",
                     "endpoints": [
                         "/api/health",
+                        "/api/auth/register",
+                        "/api/auth/login",
+                        "/api/auth/me",
+                        "/api/auth/logout",
                         "/api/dashboard",
                         "/api/ternak",
                         "/api/pakan",
                         "/api/kandang",
+                        "/api/storage",
                         "/api/incoming",
+                        "/api/staff",
+                        "/api/suppliers",
+                        "/api/reports",
+                        "/api/notifications",
                     ],
                 },
             )
 
+        if parts == ["api", "auth", "me"]:
+            token = self._get_bearer_token()
+            user = SESSIONS.get(token)
+            if not user:
+                return self._send_json(
+                    401, {"status": "error", "message": "Sesi tidak valid atau telah berakhir"}
+                )
+            return self._send_json(200, {"status": "success", "data": user})
+
         if parts == ["api", "dashboard"]:
+            sending_count = sum(
+                1 for i in INCOMING_STORE["itemsToReceive"] if i.get("status") == "Sending"
+            )
             summary = {
                 "total_jenis_ternak": len(DATA_STORE["ternak"]),
                 "total_stok_pakan_kg": sum(
@@ -253,11 +520,20 @@ class TernakinHTTPHandler(BaseHTTPRequestHandler):
                     int(item.get("kapasitas", 0)) for item in DATA_STORE["kandang"]
                 ),
                 "total_incoming": len(INCOMING_STORE["itemsToReceive"]),
+                "incoming_sending_count": sending_count,
             }
             return self._send_json(200, {"status": "success", "data": summary})
 
         if parts == ["api", "incoming"]:
             return self._send_json(200, {"status": "success", "data": INCOMING_STORE})
+
+        if parts == ["api", "reports"]:
+            return self._send_json(200, {"status": "success", "data": _build_reports()})
+
+        if parts == ["api", "notifications"]:
+            return self._send_json(
+                200, {"status": "success", "data": _build_notifications()}
+            )
 
         if len(parts) >= 2 and parts[0] == "api" and parts[1] in DATA_STORE:
             entity = parts[1]
@@ -286,18 +562,190 @@ class TernakinHTTPHandler(BaseHTTPRequestHandler):
             404, {"status": "error", "message": "Endpoint tidak ditemukan"}
         )
 
-    # CREATE (POST): Menambahkan data baru ke Ternak, Pakan, atau Kandang
     def do_POST(self):
+        global NEXT_USER_ID
         parts = self._parse_route()
-        if len(parts) == 2 and parts[0] == "api" and parts[1] in DATA_STORE:
-            entity = parts[1]
-            try:
-                body = self._read_json_body()
-            except json.JSONDecodeError:
+
+        try:
+            body = self._read_json_body()
+        except json.JSONDecodeError:
+            return self._send_json(
+                400, {"status": "error", "message": "Format JSON tidak valid"}
+            )
+
+        # Auth: Register
+        if parts == ["api", "auth", "register"]:
+            first_name = str(body.get("firstName", "")).strip()
+            last_name = str(body.get("lastName", "")).strip()
+            email = str(body.get("email", "")).strip().lower()
+            password = str(body.get("password", ""))
+            role = str(body.get("role", "Warehouse Staff")).strip() or "Warehouse Staff"
+
+            if not first_name or not email or not password:
                 return self._send_json(
-                    400, {"status": "error", "message": "Format JSON tidak valid"}
+                    400,
+                    {
+                        "status": "error",
+                        "message": "Nama depan, email, dan password wajib diisi",
+                    },
+                )
+            if len(password) < 6:
+                return self._send_json(
+                    400,
+                    {
+                        "status": "error",
+                        "message": "Password minimal 6 karakter",
+                    },
+                )
+            if any(u["email"].lower() == email for u in USERS_STORE):
+                return self._send_json(
+                    409,
+                    {
+                        "status": "error",
+                        "message": "Email sudah terdaftar. Silakan login menggunakan akun tersebut.",
+                    },
                 )
 
+            new_user = {
+                "id": NEXT_USER_ID,
+                "firstName": first_name,
+                "lastName": last_name,
+                "email": email,
+                "passwordHash": _hash_password(password),
+                "role": role,
+            }
+            NEXT_USER_ID += 1
+            USERS_STORE.append(new_user)
+
+            # Sinkronkan otomatis ke daftar Staff
+            full_name = f"{first_name} {last_name}".strip()
+            if not any(s["email"].lower() == email for s in DATA_STORE["staff"]):
+                staff_no = NEXT_NO["staff"]
+                NEXT_NO["staff"] += 1
+                DATA_STORE["staff"].append(
+                    {
+                        "no": staff_no,
+                        "nama": full_name,
+                        "email": email,
+                        "role": role,
+                        "area": "Area Utara",
+                        "status": "Aktif",
+                    }
+                )
+
+            token = secrets.token_hex(24)
+            pub = _public_user(new_user)
+            SESSIONS[token] = pub
+            return self._send_json(
+                201,
+                {
+                    "status": "success",
+                    "message": "Akun berhasil dibuat",
+                    "data": {"token": token, "user": pub},
+                },
+            )
+
+        # Auth: Login
+        if parts == ["api", "auth", "login"]:
+            email = str(body.get("email", "")).strip().lower()
+            password = str(body.get("password", ""))
+            user = next((u for u in USERS_STORE if u["email"].lower() == email), None)
+            if not user or user["passwordHash"] != _hash_password(password):
+                return self._send_json(
+                    401,
+                    {
+                        "status": "error",
+                        "message": "Email atau password salah",
+                    },
+                )
+
+            token = secrets.token_hex(24)
+            pub = _public_user(user)
+            SESSIONS[token] = pub
+            return self._send_json(
+                200,
+                {
+                    "status": "success",
+                    "message": "Login berhasil",
+                    "data": {"token": token, "user": pub},
+                },
+            )
+
+        # Auth: Logout
+        if parts == ["api", "auth", "logout"]:
+            token = self._get_bearer_token()
+            SESSIONS.pop(token, None)
+            return self._send_json(
+                200, {"status": "success", "message": "Logout berhasil"}
+            )
+
+        # Incoming: Konfirmasi penerimaan barang (Step 2 -> masuk ke Pakan/Ternak)
+        if parts == ["api", "incoming", "receive"]:
+            order_no = str(body.get("orderNo", "")).strip()
+            target = str(body.get("targetInventory", "pakan")).strip().lower()
+            item_name = str(body.get("itemName", "Dedak Ayam")).strip() or "Dedak Ayam"
+            qty = max(1, int(body.get("qty", 10)))
+            jenis = str(body.get("jenis", "Konsentrat")).strip() or "Konsentrat"
+            exp_date = str(body.get("exp", "31/12/2026")).strip() or "31/12/2026"
+            supplier = str(body.get("vendor", "Rico Lubis")).strip() or "Rico Lubis"
+            harga = str(body.get("harga", "Rp 5000")).strip() or "Rp 5000"
+
+            updated_order = None
+            for order in INCOMING_STORE["itemsToReceive"]:
+                if str(order["orderNo"]) == order_no:
+                    order["status"] = "Received"
+                    updated_order = order
+                    break
+
+            created_inventory = None
+            if target == "pakan":
+                assigned_no = NEXT_NO["pakan"]
+                NEXT_NO["pakan"] += 1
+                created_inventory = {
+                    "no": assigned_no,
+                    "nama": item_name,
+                    "jenis": jenis,
+                    "stok": qty,
+                    "stokMin": 50,
+                    "satuan": "kg",
+                    "harga": harga,
+                    "supplier": supplier,
+                    "exp": exp_date,
+                }
+                DATA_STORE["pakan"].append(created_inventory)
+            elif target == "ternak":
+                assigned_no = NEXT_NO["ternak"]
+                NEXT_NO["ternak"] += 1
+                created_inventory = {
+                    "no": assigned_no,
+                    "kode": f"TRK{assigned_no:03d}",
+                    "jenis": jenis,
+                    "ras": item_name,
+                    "gender": "Jantan",
+                    "umur": "1 Tahun",
+                    "tanggalLahir": "01/01/2025",
+                    "berat": str(qty),
+                    "status": "Sehat",
+                    "kandang": "1",
+                }
+                DATA_STORE["ternak"].append(created_inventory)
+
+            return self._send_json(
+                200,
+                {
+                    "status": "success",
+                    "message": f"Order #{order_no} berhasil diterima dan dimasukkan ke {target}",
+                    "data": {
+                        "order": updated_order,
+                        "createdItem": created_inventory,
+                        "incoming": INCOMING_STORE,
+                    },
+                },
+            )
+
+        # Standard CRUD POST
+        if len(parts) == 2 and parts[0] == "api" and parts[1] in DATA_STORE:
+            entity = parts[1]
             if not isinstance(body, dict) or not body:
                 return self._send_json(
                     400,
@@ -326,19 +774,18 @@ class TernakinHTTPHandler(BaseHTTPRequestHandler):
             404, {"status": "error", "message": "Endpoint POST tidak valid"}
         )
 
-    # UPDATE (PUT): Memperbarui data inventaris atau jumlah tag incoming
     def do_PUT(self):
         parts = self._parse_route()
 
+        try:
+            body = self._read_json_body()
+        except json.JSONDecodeError:
+            return self._send_json(
+                400, {"status": "error", "message": "Format JSON tidak valid"}
+            )
+
         if len(parts) == 4 and parts[:3] == ["api", "incoming", "tags"]:
             tag_id = parts[3]
-            try:
-                body = self._read_json_body()
-            except json.JSONDecodeError:
-                return self._send_json(
-                    400, {"status": "error", "message": "Format JSON tidak valid"}
-                )
-
             for item in INCOMING_STORE["tagItems"]:
                 if str(item["id"]) == str(tag_id):
                     if "tags" in body:
@@ -361,13 +808,6 @@ class TernakinHTTPHandler(BaseHTTPRequestHandler):
 
         if len(parts) == 3 and parts[0] == "api" and parts[1] in DATA_STORE:
             entity, identifier = parts[1], parts[2]
-            try:
-                body = self._read_json_body()
-            except json.JSONDecodeError:
-                return self._send_json(
-                    400, {"status": "error", "message": "Format JSON tidak valid"}
-                )
-
             for item in DATA_STORE[entity]:
                 if _match_item(entity, item, identifier):
                     preserved_no = item["no"]
@@ -394,7 +834,6 @@ class TernakinHTTPHandler(BaseHTTPRequestHandler):
             404, {"status": "error", "message": "Endpoint PUT tidak valid"}
         )
 
-    # DELETE (DELETE): Menghapus data berdasarkan `no` (atau `kode`)
     def do_DELETE(self):
         parts = self._parse_route()
         if len(parts) == 3 and parts[0] == "api" and parts[1] in DATA_STORE:

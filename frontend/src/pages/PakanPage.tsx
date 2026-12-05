@@ -1,14 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import ApiStatusBadge from "@/components/ApiStatusBadge";
 import AppShell from "@/components/AppShell";
 import InventoryToolbar from "@/components/InventoryToolbar";
 import TablePagination from "@/components/TablePagination";
-import {
-  exportRowsToCsv,
-  pakanApi,
-  type ApiConnectionStatus,
-  type PakanItem,
-} from "@/lib/api";
+import { exportRowsToCsv, pakanApi, type PakanItem } from "@/lib/api";
 
 const INITIAL_PAKAN: PakanItem[] = [
   {
@@ -37,7 +31,7 @@ const INITIAL_PAKAN: PakanItem[] = [
     no: 3,
     nama: "Jerami Kering",
     jenis: "Hijauan",
-    stok: 180,
+    stok: 90,
     stokMin: 100,
     satuan: "kg",
     harga: "Rp 2500",
@@ -61,28 +55,31 @@ export default function PakanPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedJenis, setSelectedJenis] = useState("");
   const [sortAsc, setSortAsc] = useState(true);
+  const [savedFilter, setSavedFilter] = useState("");
+  const [extraFilterOpen, setExtraFilterOpen] = useState(false);
+  const [selectedSupplier, setSelectedSupplier] = useState("");
+
   const [mode, setMode] = useState<"viewing" | "edit">("viewing");
   const [rows, setRows] = useState<PakanItem[]>(INITIAL_PAKAN);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
-  const [apiStatus, setApiStatus] = useState<ApiConnectionStatus>("loading");
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const [showAddForm, setShowAddForm] = useState(false);
-  const [newForm, setNewForm] = useState<Omit<PakanItem, "no">>(DEFAULT_PAKAN_FORM);
+  const [newForm, setNewForm] = useState<Omit<PakanItem, "no">>(
+    DEFAULT_PAKAN_FORM
+  );
   const [editingNo, setEditingNo] = useState<number | null>(null);
   const [editDraft, setEditDraft] = useState<PakanItem | null>(null);
 
   const loadPakan = useCallback(async () => {
-    setApiStatus("loading");
     try {
       const data = await pakanApi.list();
       if (Array.isArray(data)) {
         setRows(data);
       }
-      setApiStatus("connected");
     } catch {
-      setApiStatus("offline");
+      // fallback data lokal
     }
   }, []);
 
@@ -94,6 +91,10 @@ export default function PakanPage() {
     new Set(["Konsentrat", "Hijauan", ...rows.map((r) => r.jenis)])
   ).filter(Boolean);
 
+  const supplierOptions = Array.from(
+    new Set(rows.map((r) => r.supplier))
+  ).filter(Boolean);
+
   const filtered = rows
     .filter((r) => {
       const matchesQuery =
@@ -101,7 +102,18 @@ export default function PakanPage() {
           .toLowerCase()
           .includes(searchQuery.toLowerCase());
       const matchesJenis = selectedJenis ? r.jenis === selectedJenis : true;
-      return matchesQuery && matchesJenis;
+      const matchesSupplier = selectedSupplier
+        ? r.supplier === selectedSupplier
+        : true;
+      const matchesSaved =
+        savedFilter === "low_stock"
+          ? r.stok <= r.stokMin
+          : savedFilter === "konsentrat"
+            ? r.jenis.toLowerCase() === "konsentrat"
+            : savedFilter === "hijauan"
+              ? r.jenis.toLowerCase() === "hijauan"
+              : true;
+      return matchesQuery && matchesJenis && matchesSupplier && matchesSaved;
     })
     .sort((a, b) =>
       sortAsc ? a.nama.localeCompare(b.nama) : b.nama.localeCompare(a.nama)
@@ -124,12 +136,10 @@ export default function PakanPage() {
     try {
       const created = await pakanApi.create(payload);
       setRows((prev) => [...prev, created ?? payload]);
-      setApiStatus("connected");
-      setFeedback(`Data pakan ${payload.nama} ditambahkan via HTTP POST.`);
+      setFeedback(`Data pakan ${payload.nama} berhasil ditambahkan.`);
     } catch {
       setRows((prev) => [...prev, payload]);
-      setApiStatus("offline");
-      setFeedback(`Mode offline: data ${payload.nama} ditambahkan lokal.`);
+      setFeedback(`Data pakan ${payload.nama} ditambahkan (lokal).`);
     }
     setShowAddForm(false);
     setNewForm(DEFAULT_PAKAN_FORM);
@@ -147,14 +157,12 @@ export default function PakanPage() {
       setRows((prev) =>
         prev.map((r) => (r.no === editingNo ? (updated ?? editDraft) : r))
       );
-      setApiStatus("connected");
-      setFeedback(`Data pakan ${editDraft.nama} diperbarui via HTTP PUT.`);
+      setFeedback(`Data pakan ${editDraft.nama} berhasil diperbarui.`);
     } catch {
       setRows((prev) =>
         prev.map((r) => (r.no === editingNo ? editDraft : r))
       );
-      setApiStatus("offline");
-      setFeedback(`Mode offline: data ${editDraft.nama} diperbarui lokal.`);
+      setFeedback(`Data pakan ${editDraft.nama} diperbarui (lokal).`);
     }
     setEditingNo(null);
     setEditDraft(null);
@@ -164,12 +172,10 @@ export default function PakanPage() {
     try {
       await pakanApi.remove(row.no);
       setRows((prev) => prev.filter((r) => r.no !== row.no));
-      setApiStatus("connected");
-      setFeedback(`Data pakan ${row.nama} dihapus via HTTP DELETE.`);
+      setFeedback(`Data pakan ${row.nama} berhasil dihapus.`);
     } catch {
       setRows((prev) => prev.filter((r) => r.no !== row.no));
-      setApiStatus("offline");
-      setFeedback(`Mode offline: data ${row.nama} dihapus lokal.`);
+      setFeedback(`Data pakan ${row.nama} dihapus (lokal).`);
     }
   };
 
@@ -189,6 +195,14 @@ export default function PakanPage() {
       ],
       filtered
     );
+  };
+
+  const resetAllFilters = () => {
+    setSearchQuery("");
+    setSelectedJenis("");
+    setSavedFilter("");
+    setSelectedSupplier("");
+    setCurrentPage(1);
   };
 
   return (
@@ -214,40 +228,81 @@ export default function PakanPage() {
           }}
           sortAsc={sortAsc}
           onToggleSort={() => setSortAsc((p) => !p)}
+          savedFilters={[
+            { label: "Stok Menipis (≤ Min)", value: "low_stock" },
+            { label: "Jenis Konsentrat", value: "konsentrat" },
+            { label: "Jenis Hijauan", value: "hijauan" },
+          ]}
+          selectedSavedFilter={savedFilter}
+          onSavedFilterChange={(val) => {
+            setSavedFilter(val);
+            setCurrentPage(1);
+          }}
+          extraFilterOpen={extraFilterOpen}
+          onToggleExtraFilter={() => setExtraFilterOpen((p) => !p)}
+          hasActiveExtraFilter={Boolean(selectedSupplier || savedFilter)}
         />
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center rounded-[10px] bg-[#e4e4e7] p-0.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("viewing");
-                  setEditingNo(null);
-                  setEditDraft(null);
+        {extraFilterOpen && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#e4e4e7] bg-[#f8fafc] px-4 py-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-[13px] font-medium text-[#52525c]">
+                Filter Lanjutan:
+              </span>
+              <select
+                value={selectedSupplier}
+                onChange={(e) => {
+                  setSelectedSupplier(e.target.value);
+                  setCurrentPage(1);
                 }}
-                className={`rounded-[8px] px-3 py-2 text-[14px] font-medium transition-colors ${
-                  mode === "viewing"
-                    ? "bg-[#d4d4d8] text-[#09090b]"
-                    : "text-[#71717b] hover:text-[#09090b]"
-                }`}
+                className="rounded-[8px] border border-[#d4d4d8] bg-white px-3 py-1.5 text-[13px] text-[#09090b] focus:outline-none"
               >
-                Viewing
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode("edit")}
-                className={`rounded-[8px] px-3 py-2 text-[14px] font-medium transition-colors ${
-                  mode === "edit"
-                    ? "bg-[#d4d4d8] text-[#09090b]"
-                    : "text-[#71717b] hover:text-[#09090b]"
-                }`}
-              >
-                Edit
-              </button>
+                <option value="">Semua Supplier</option>
+                {supplierOptions.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
             </div>
+            <button
+              type="button"
+              onClick={resetAllFilters}
+              className="rounded-[8px] bg-[#e4e4e7] px-3 py-1.5 text-[13px] font-medium text-[#27272a] hover:bg-[#d4d4d8]"
+            >
+              Reset Filter
+            </button>
+          </div>
+        )}
 
-            <ApiStatusBadge status={apiStatus} onRetry={() => void loadPakan()} />
+        <div className="flex items-center justify-between">
+          <div className="flex items-center rounded-[10px] bg-[#e4e4e7] p-0.5">
+            <button
+              type="button"
+              onClick={() => {
+                setMode("viewing");
+                setEditingNo(null);
+                setEditDraft(null);
+              }}
+              className={`rounded-[8px] px-3 py-2 text-[14px] font-medium transition-colors ${
+                mode === "viewing"
+                  ? "bg-[#d4d4d8] text-[#09090b]"
+                  : "text-[#71717b] hover:text-[#09090b]"
+              }`}
+            >
+              Viewing
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("edit")}
+              className={`rounded-[8px] px-3 py-2 text-[14px] font-medium transition-colors ${
+                mode === "edit"
+                  ? "bg-[#d4d4d8] text-[#09090b]"
+                  : "text-[#71717b] hover:text-[#09090b]"
+              }`}
+            >
+              Edit
+            </button>
           </div>
 
           <button
@@ -362,7 +417,7 @@ export default function PakanPage() {
               type="submit"
               className="rounded-[8px] bg-[#09090b] px-4 py-2 text-[14px] font-medium text-white transition-colors hover:bg-[#27272a]"
             >
-              Simpan (POST)
+              Simpan
             </button>
           </form>
         )}
