@@ -2,8 +2,10 @@
 *.pem
 *.ppk
 
-# Folder dependensi & environment lokal
+# Folder dependensi, build & environment lokal
 node_modules/
+dist/
+*.tsbuildinfo
 .venv/
 venv/
 __pycache__/

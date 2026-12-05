@@ -1,5 +1,12 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import ApiStatusBadge from "@/components/ApiStatusBadge";
 import AppShell from "@/components/AppShell";
+import {
+  dashboardApi,
+  pakanApi,
+  type ApiConnectionStatus,
+  type PakanItem,
+} from "@/lib/api";
 
 interface BarDay {
   day: string;
@@ -19,10 +26,10 @@ const WEEKLY_CHART_DATA: BarDay[] = [
   { day: "Sun", fullDay: "Sunday", paid: 2300, incoming: 1700, unpaid: 1300 },
 ];
 
-const TRANSACTIONS = [
+const INITIAL_TRANSACTIONS: PakanItem[] = [
   {
     no: 1,
-    nama: "Dedek Ayam",
+    nama: "Dedak Ayam",
     jenis: "Konsentrat",
     stok: 250,
     stokMin: 50,
@@ -33,25 +40,25 @@ const TRANSACTIONS = [
   },
   {
     no: 2,
-    nama: "Dedek Ayam",
+    nama: "Konsentrat Sapi",
     jenis: "Konsentrat",
     stok: 201,
     stokMin: 150,
     satuan: "kg",
     harga: "Rp 6000",
     supplier: "Hengki",
-    exp: "29/11/2006",
+    exp: "29/11/2026",
   },
   {
     no: 3,
-    nama: "Dedek Ayam",
-    jenis: "Konsentrat",
-    stok: 201,
-    stokMin: 150,
+    nama: "Jerami Kering",
+    jenis: "Hijauan",
+    stok: 180,
+    stokMin: 100,
     satuan: "kg",
-    harga: "Rp 6000",
+    harga: "Rp 2500",
     supplier: "Hengki",
-    exp: "29/11/2006",
+    exp: "29/11/2026",
   },
 ];
 
@@ -143,21 +150,46 @@ export default function DashboardPage() {
   const [hoveredDay, setHoveredDay] = useState<string>("Fri");
   const [searchTx, setSearchTx] = useState("");
   const [sortAsc, setSortAsc] = useState(true);
+  const [transactions, setTransactions] =
+    useState<PakanItem[]>(INITIAL_TRANSACTIONS);
+  const [apiStatus, setApiStatus] = useState<ApiConnectionStatus>("loading");
   const [reorderedItems, setReorderedItems] = useState<Record<string, boolean>>(
     {}
   );
+
+  const loadDashboardData = useCallback(async () => {
+    setApiStatus("loading");
+    try {
+      const [, pakanData] = await Promise.all([
+        dashboardApi.getSummary().catch(() => null),
+        pakanApi.list(),
+      ]);
+      if (Array.isArray(pakanData)) {
+        setTransactions(pakanData);
+      }
+      setApiStatus("connected");
+    } catch {
+      setApiStatus("offline");
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadDashboardData();
+  }, [loadDashboardData]);
 
   const activeBar =
     WEEKLY_CHART_DATA.find((d) => d.day === hoveredDay) ??
     WEEKLY_CHART_DATA[4];
 
-  const filteredTx = TRANSACTIONS.filter((tx) =>
-    `${tx.nama} ${tx.jenis} ${tx.supplier}`
-      .toLowerCase()
-      .includes(searchTx.toLowerCase())
-  ).sort((a, b) =>
-    sortAsc ? a.nama.localeCompare(b.nama) : b.nama.localeCompare(a.nama)
-  );
+  const filteredTx = transactions
+    .filter((tx) =>
+      `${tx.nama} ${tx.jenis} ${tx.supplier}`
+        .toLowerCase()
+        .includes(searchTx.toLowerCase())
+    )
+    .sort((a, b) =>
+      sortAsc ? a.nama.localeCompare(b.nama) : b.nama.localeCompare(a.nama)
+    );
 
   return (
     <AppShell breadcrumbs={[{ label: "Dashboard" }]}>
@@ -418,7 +450,7 @@ export default function DashboardPage() {
               </p>
               <div className="flex flex-col gap-3">
                 {[
-                  { name: "Dedek Ayam", count: "238/1000" },
+                  { name: "Dedak Ayam", count: "238/1000" },
                   { name: "Kibbles", count: "28/800" },
                 ].map((item) => (
                   <div
@@ -462,7 +494,7 @@ export default function DashboardPage() {
                   type="button"
                   onClick={() =>
                     setReorderedItems({
-                      "Dedek Ayam": true,
+                      "Dedak Ayam": true,
                       Kibbles: true,
                     })
                   }
@@ -545,6 +577,10 @@ export default function DashboardPage() {
               <h2 className="text-[18px] font-semibold text-[#09090b]">
                 Order &amp; Transaction
               </h2>
+              <ApiStatusBadge
+                status={apiStatus}
+                onRetry={() => void loadDashboardData()}
+              />
             </div>
 
             <div className="flex items-center gap-2.5">
@@ -594,7 +630,7 @@ export default function DashboardPage() {
                   <th className="py-2.5 pr-4">Satuan</th>
                   <th className="py-2.5 pr-4">Harga/satuan</th>
                   <th className="py-2.5 pr-4">Supplier</th>
-                  <th className="py-2.5">Tanggal Kedaluarsa</th>
+                  <th className="py-2.5">Tanggal Kedaluwarsa</th>
                 </tr>
               </thead>
               <tbody>

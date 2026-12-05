@@ -1,16 +1,23 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import ApiStatusBadge from "@/components/ApiStatusBadge";
 import AppShell from "@/components/AppShell";
 import InventoryToolbar from "@/components/InventoryToolbar";
 import TablePagination from "@/components/TablePagination";
+import {
+  incomingApi,
+  type ApiConnectionStatus,
+  type IncomingReceiveItem,
+  type IncomingTagItem,
+} from "@/lib/api";
 
-const ITEMS_TO_RECEIVE = [
+const INITIAL_ITEMS_TO_RECEIVE: IncomingReceiveItem[] = [
   {
     id: 1,
     orderNo: "67678",
     type: "Subscription",
     orderDate: "16/11/2026",
-    estDelivery: "18/11/2006",
-    dueDate: "19/11/2006",
+    estDelivery: "18/11/2026",
+    dueDate: "19/11/2026",
     status: "Sending",
     weight: "5kg",
     vendor: "Rico Lubis",
@@ -18,11 +25,11 @@ const ITEMS_TO_RECEIVE = [
   },
   {
     id: 2,
-    orderNo: "67678",
+    orderNo: "67679",
     type: "Subscription",
     orderDate: "16/11/2026",
-    estDelivery: "18/11/2006",
-    dueDate: "19/11/2006",
+    estDelivery: "18/11/2026",
+    dueDate: "19/11/2026",
     status: "Sending",
     weight: "5kg",
     vendor: "Rico Lubis",
@@ -30,11 +37,11 @@ const ITEMS_TO_RECEIVE = [
   },
   {
     id: 3,
-    orderNo: "67678",
+    orderNo: "67680",
     type: "Subscription",
     orderDate: "16/11/2026",
-    estDelivery: "18/11/2006",
-    dueDate: "19/11/2006",
+    estDelivery: "18/11/2026",
+    dueDate: "19/11/2026",
     status: "Sending",
     weight: "5kg",
     vendor: "Rico Lubis",
@@ -42,57 +49,107 @@ const ITEMS_TO_RECEIVE = [
   },
 ];
 
-const INITIAL_TAG_ITEMS = [
+const INITIAL_TAG_ITEMS: IncomingTagItem[] = [
   {
     id: 1,
     tags: 2,
     orderNo: "67678",
     productCode: "TS-PM0",
-    description: "Dedek Ayam",
+    description: "Dedak Ayam",
     width: "200cm",
     length: "-",
     pcs: "6pcs",
     weight: "5kg",
-    totalUnitCost: "$20/pcs",
+    totalUnitCost: "Rp 20.000/pcs",
   },
   {
     id: 2,
     tags: 2,
-    orderNo: "67678",
+    orderNo: "67679",
     productCode: "TS-PM0",
-    description: "Dedek Ayam",
+    description: "Dedak Ayam",
     width: "200cm",
     length: "-",
     pcs: "6pcs",
     weight: "5kg",
-    totalUnitCost: "$20/pcs",
+    totalUnitCost: "Rp 20.000/pcs",
   },
   {
     id: 3,
     tags: 2,
-    orderNo: "67678",
+    orderNo: "67680",
     productCode: "TS-PM0",
-    description: "Dedek Ayam",
+    description: "Dedak Ayam",
     width: "200cm",
     length: "-",
     pcs: "6pcs",
     weight: "5kg",
-    totalUnitCost: "$20/pcs",
+    totalUnitCost: "Rp 20.000/pcs",
   },
 ];
 
 export default function IncomingPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [activeStep, setActiveStep] = useState<1 | 2>(1);
-  const [tagItems, setTagItems] = useState(INITIAL_TAG_ITEMS);
+  const [receiveItems, setReceiveItems] = useState<IncomingReceiveItem[]>(
+    INITIAL_ITEMS_TO_RECEIVE
+  );
+  const [tagItems, setTagItems] =
+    useState<IncomingTagItem[]>(INITIAL_TAG_ITEMS);
   const [rowsPerPage, setRowsPerPage] = useState(10);
+  const [apiStatus, setApiStatus] = useState<ApiConnectionStatus>("loading");
+
+  const loadIncoming = useCallback(async () => {
+    setApiStatus("loading");
+    try {
+      const data = await incomingApi.list();
+      if (data?.itemsToReceive && Array.isArray(data.itemsToReceive)) {
+        setReceiveItems(data.itemsToReceive);
+      }
+      if (data?.tagItems && Array.isArray(data.tagItems)) {
+        setTagItems(data.tagItems);
+      }
+      setApiStatus("connected");
+    } catch {
+      setApiStatus("offline");
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadIncoming();
+  }, [loadIncoming]);
 
   const handleTagChange = (id: number, value: string) => {
     const num = Math.max(0, Number(value) || 0);
     setTagItems((prev) =>
       prev.map((item) => (item.id === id ? { ...item, tags: num } : item))
     );
+    void incomingApi.updateTag(id, num).catch(() => {
+      // Fallback to local state when incoming endpoint is not yet active
+    });
   };
+
+  const filteredReceive = receiveItems.filter((row) =>
+    `${row.orderNo} ${row.vendor} ${row.type}`
+      .toLowerCase()
+      .includes(searchQuery.toLowerCase())
+  );
+
+  const filteredTags = tagItems.filter((item) =>
+    `${item.orderNo} ${item.productCode} ${item.description}`
+      .toLowerCase()
+      .includes(searchQuery.toLowerCase())
+  );
+
+  const receiveRange =
+    filteredReceive.length === 0
+      ? "0 of 0"
+      : `1-${Math.min(rowsPerPage, filteredReceive.length)} of ${filteredReceive.length}`;
+
+  const tagRange =
+    filteredTags.length === 0
+      ? "0 of 0"
+      : `1-${Math.min(rowsPerPage, filteredTags.length)} of ${filteredTags.length}`;
 
   return (
     <AppShell
@@ -107,39 +164,47 @@ export default function IncomingPage() {
           onSearchChange={setSearchQuery}
           filterLabel="Hewan"
           filterOptions={["Sapi", "Kambing", "Ayam"]}
+          incomingCount={receiveItems.length}
         />
 
         {/* Stepper & Action Buttons */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center rounded-[10px] bg-[#e4e4e7] p-0.5">
-            <button
-              type="button"
-              onClick={() => setActiveStep(1)}
-              className={`flex items-center gap-2.5 rounded-[8px] px-3 py-2 text-[14px] font-medium transition-colors ${
-                activeStep === 1
-                  ? "bg-[#d4d4d8] text-[#71717b]"
-                  : "text-[#71717b] hover:text-[#09090b]"
-              }`}
-            >
-              <span className="flex size-6 items-center justify-center rounded-[4px] bg-white text-[14px] font-medium text-black">
-                1
-              </span>
-              <span>Create Tags</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveStep(2)}
-              className={`flex items-center gap-2.5 rounded-[8px] px-3 py-2 text-[14px] font-medium transition-colors ${
-                activeStep === 2
-                  ? "bg-[#d4d4d8] text-[#09090b]"
-                  : "text-[#71717b] hover:text-[#09090b]"
-              }`}
-            >
-              <span className="flex size-6 items-center justify-center rounded-[4px] bg-transparent text-[14px] font-medium text-black">
-                2
-              </span>
-              <span>Enter Inventory Details</span>
-            </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center rounded-[10px] bg-[#e4e4e7] p-0.5">
+              <button
+                type="button"
+                onClick={() => setActiveStep(1)}
+                className={`flex items-center gap-2.5 rounded-[8px] px-3 py-2 text-[14px] font-medium transition-colors ${
+                  activeStep === 1
+                    ? "bg-[#d4d4d8] text-[#09090b]"
+                    : "text-[#71717b] hover:text-[#09090b]"
+                }`}
+              >
+                <span className="flex size-6 items-center justify-center rounded-[4px] bg-white text-[14px] font-medium text-black">
+                  1
+                </span>
+                <span>Create Tags</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveStep(2)}
+                className={`flex items-center gap-2.5 rounded-[8px] px-3 py-2 text-[14px] font-medium transition-colors ${
+                  activeStep === 2
+                    ? "bg-[#d4d4d8] text-[#09090b]"
+                    : "text-[#71717b] hover:text-[#09090b]"
+                }`}
+              >
+                <span className="flex size-6 items-center justify-center rounded-[4px] bg-transparent text-[14px] font-medium text-black">
+                  2
+                </span>
+                <span>Enter Inventory Details</span>
+              </button>
+            </div>
+
+            <ApiStatusBadge
+              status={apiStatus}
+              onRetry={() => void loadIncoming()}
+            />
           </div>
 
           <div className="flex items-center gap-2.5">
@@ -180,11 +245,7 @@ export default function IncomingPage() {
                 </tr>
               </thead>
               <tbody>
-                {ITEMS_TO_RECEIVE.filter((row) =>
-                  `${row.orderNo} ${row.vendor} ${row.type}`
-                    .toLowerCase()
-                    .includes(searchQuery.toLowerCase())
-                ).map((row) => (
+                {filteredReceive.slice(0, rowsPerPage).map((row) => (
                   <tr key={row.id} className="text-[#09090b]">
                     <td className="py-2 pr-6">{row.orderNo}</td>
                     <td className="py-2 pr-6">{row.type}</td>
@@ -207,7 +268,7 @@ export default function IncomingPage() {
             <TablePagination
               rowsPerPage={rowsPerPage}
               onRowsPerPageChange={setRowsPerPage}
-              rangeLabel="1-5 of 14"
+              rangeLabel={receiveRange}
             />
           </div>
         </section>
@@ -233,7 +294,7 @@ export default function IncomingPage() {
                 </tr>
               </thead>
               <tbody>
-                {tagItems.map((item) => (
+                {filteredTags.slice(0, rowsPerPage).map((item) => (
                   <tr key={item.id} className="text-[#09090b]">
                     <td className="py-2 pr-6">
                       <input
@@ -263,7 +324,7 @@ export default function IncomingPage() {
             <TablePagination
               rowsPerPage={rowsPerPage}
               onRowsPerPageChange={setRowsPerPage}
-              rangeLabel="1-5 of 14"
+              rangeLabel={tagRange}
             />
           </div>
         </section>
