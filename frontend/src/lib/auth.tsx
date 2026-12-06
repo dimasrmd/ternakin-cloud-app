@@ -6,9 +6,10 @@ import {
   type AuthSession,
   type AuthUser,
 } from "@/lib/api";
+import { appConfig } from "@/lib/config";
 
-const AUTH_STORAGE_KEY = "ternakin_auth_session";
-const LOCAL_USERS_KEY = "ternakin_local_users";
+const AUTH_STORAGE_KEY = appConfig.authStorageKey;
+const LOCAL_USERS_KEY = appConfig.localUsersKey;
 
 interface LocalUserRecord extends AuthUser {
   password: string;
@@ -19,8 +20,8 @@ const DEFAULT_LOCAL_USERS: LocalUserRecord[] = [
     id: 1,
     firstName: "Borjuis",
     lastName: "Botatuli",
-    email: "hello@gmail.com",
-    password: "password123",
+    email: appConfig.demoEmail,
+    password: appConfig.demoPassword,
     role: "Inventory Manager",
   },
 ];

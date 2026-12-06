@@ -1,15 +1,16 @@
-export const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"
-).replace(/\/+$/, "");
+import { appConfig } from "@/lib/config";
+
+export const API_BASE_URL = appConfig.apiBaseUrl;
 
 function isHostedWithoutRemoteApi(): boolean {
-  if (import.meta.env.VITE_API_BASE_URL) return false;
+  if (!appConfig.enableStandaloneFallback) return false;
+  if (appConfig.hasExplicitApiBaseUrl) return false;
   if (typeof window === "undefined") return false;
   const host = window.location.hostname;
   return host !== "localhost" && host !== "127.0.0.1";
 }
 
-const AUTH_STORAGE_KEY = "ternakin_auth_session";
+const AUTH_STORAGE_KEY = appConfig.authStorageKey;
 
 export interface AuthUser {
   id: number;
@@ -230,10 +231,19 @@ async function httpRequest<T>(
     headers["Authorization"] = `Bearer ${token}`;
   }
 
-  const response = await fetch(url, {
-    ...options,
-    headers,
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), appConfig.apiTimeoutMs);
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...options,
+      headers,
+      signal: options.signal ?? controller.signal,
+    });
+  } finally {
+    clearTimeout(timeoutId);
+  }
 
   if (!response.ok) {
     let errorMsg = `HTTP ${response.status}`;
