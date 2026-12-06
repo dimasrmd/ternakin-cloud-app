@@ -1,23 +1,43 @@
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import hashlib
 import json
+import logging
+from pathlib import Path
 import secrets
+import sys
 from urllib.parse import unquote, urlparse
+
+# Pastikan modul `config` dapat diimpor baik dijalankan dari root repo maupun folder `backend/`
+_BACKEND_DIR = str(Path(__file__).resolve().parent)
+if _BACKEND_DIR not in sys.path:
+    sys.path.insert(0, _BACKEND_DIR)
+
+from config import settings  # noqa: E402
+
+# Twelve-Factor XI (Logs): Event stream ke stdout tanpa mengelola file log lokal
+logging.basicConfig(
+    stream=sys.stdout,
+    level=getattr(logging, settings.log_level, logging.INFO),
+    format="%(asctime)s [%(levelname)s] [%(name)s] %(message)s",
+)
+logger = logging.getLogger("ternakin.backend")
 
 
 def _hash_password(password: str) -> str:
-    return hashlib.sha256(f"ternakin-salt::{password}".encode("utf-8")).hexdigest()
+    return hashlib.sha256(
+        f"{settings.password_salt}::{password}".encode("utf-8")
+    ).hexdigest()
 
 
-# Akun default untuk demo + penyimpanan akun baru dari halaman Sign Up
+# Akun default untuk demo (berasal dari environment config) + penyimpanan akun baru dari Sign Up
 USERS_STORE = [
     {
         "id": 1,
-        "firstName": "Borjuis",
-        "lastName": "Botatuli",
-        "email": "hello@gmail.com",
-        "passwordHash": _hash_password("password123"),
-        "role": "Inventory Manager",
+        "firstName": settings.default_demo_first_name,
+        "lastName": settings.default_demo_last_name,
+        "email": settings.default_demo_email,
+        "passwordHash": _hash_password(settings.default_demo_password),
+        "role": settings.default_demo_role,
     }
 ]
 NEXT_USER_ID = 2
@@ -434,10 +454,17 @@ def _build_reports():
 
 
 class TernakinHTTPHandler(BaseHTTPRequestHandler):
+    def log_message(self, format, *args):
+        logger.info("%s - %s", self.client_address[0], format % args)
+
     def _send_json(self, status_code, payload):
+        request_origin = self.headers.get("Origin", "")
+        allowed_origin = settings.resolve_cors_origin(request_origin)
         self.send_response(status_code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Origin", allowed_origin)
+        if allowed_origin != "*":
+            self.send_header("Vary", "Origin")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
         self.send_header(
             "Access-Control-Allow-Headers", "Content-Type, Accept, Authorization"
@@ -476,7 +503,22 @@ class TernakinHTTPHandler(BaseHTTPRequestHandler):
                 200,
                 {
                     "status": "success",
-                    "service": "Ternakin Back-End HTTP/JSON API",
+                    "service": settings.app_name,
+                    "version": settings.api_version,
+                    "environment": settings.app_env,
+                    "twelveFactor": {
+                        "codebase": "https://github.com/dimasrmd/ternakin-cloud-app",
+                        "dependencies": [
+                            "backend/environment.yml",
+                            "backend/requirements.txt",
+                            "backend/pyproject.toml",
+                        ],
+                        "configSource": (
+                            ".env + os.environ"
+                            if settings.dotenv_loaded
+                            else "os.environ / defaults"
+                        ),
+                    },
                     "endpoints": [
                         "/api/health",
                         "/api/auth/register",
@@ -864,10 +906,25 @@ class TernakinHTTPHandler(BaseHTTPRequestHandler):
         )
 
 
-def run(host="0.0.0.0", port=8000):
-    server = HTTPServer((host, port), TernakinHTTPHandler)
-    print(f"Server Back-End Ternakin berjalan di http://localhost:{port}", flush=True)
-    server.serve_forever()
+def run(host: str | None = None, port: int | None = None):
+    bind_host = host or settings.host
+    bind_port = port or settings.port
+    server = ThreadingHTTPServer((bind_host, bind_port), TernakinHTTPHandler)
+    logger.info(
+        "%s v%s [%s] berjalan di http://%s:%s (CORS=%s)",
+        settings.app_name,
+        settings.api_version,
+        settings.app_env,
+        bind_host,
+        bind_port,
+        ",".join(settings.cors_allowed_origins),
+    )
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        logger.info("Menerima sinyal berhenti, menutup server Back-End Ternakin...")
+    finally:
+        server.server_close()
 
 
 if __name__ == "__main__":
