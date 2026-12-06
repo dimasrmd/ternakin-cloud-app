@@ -186,6 +186,23 @@ export default function LoginPage() {
                     Sign up
                   </Link>
                 </p>
+
+                <div className="mt-2 w-full border-t border-[#e4e4e7] pt-5">
+                  <Link
+                    to="/team"
+                    className="flex w-full items-center justify-between rounded-[10px] border border-[#e4e4e7] bg-[#f8fafc] px-4 py-3 text-[14px] font-medium text-[#09090b] transition-colors hover:border-[#d4d4d8] hover:bg-[#f1f5f9]"
+                  >
+                    <span className="flex flex-col text-left">
+                      <span>Profil Anggota Kelompok nyong</span>
+                      <span className="text-[12px] font-normal text-[#71717b]">
+                        Tugas 12 PaaS • IF-12-01 (4 Anggota)
+                      </span>
+                    </span>
+                    <span aria-hidden="true" className="text-[#52525c]">
+                      →
+                    </span>
+                  </Link>
+                </div>
               </div>
             </div>
           </form>

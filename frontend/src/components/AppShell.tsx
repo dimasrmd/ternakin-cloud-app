@@ -117,6 +117,7 @@ export default function AppShell({ breadcrumbs, children }: AppShellProps) {
   const isReports = pathname === "/reports";
   const isStaff = pathname === "/staff";
   const isSuppliers = pathname === "/suppliers";
+  const isTeam = pathname === "/team";
 
   const displayName = user
     ? `${user.firstName} ${user.lastName}`.trim() || user.email
@@ -370,6 +371,35 @@ export default function AppShell({ breadcrumbs, children }: AppShellProps) {
             />
             <span className={isSuppliers ? "font-semibold text-[#09090b]" : "text-[#71717b]"}>
               Suppliers
+            </span>
+          </Link>
+
+          <Link
+            to="/team"
+            onClick={() => setMobileMenuOpen(false)}
+            className="flex items-center gap-3 text-[16px] font-medium transition-colors hover:text-[#09090b]"
+          >
+            <svg
+              width={24}
+              height={24}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.75}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className={`size-6 shrink-0 ${isTeam ? "text-[#09090b]" : "text-[#71717b]"}`}
+              aria-hidden="true"
+            >
+              <path d="M10 13a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+              <path d="M8 21v-1a2 2 0 0 1 2 -2h4a2 2 0 0 1 2 2v1" />
+              <path d="M15 5a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+              <path d="M17 10h2a2 2 0 0 1 2 2v1" />
+              <path d="M5 5a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+              <path d="M3 13v-1a2 2 0 0 1 2 -2h2" />
+            </svg>
+            <span className={isTeam ? "font-semibold text-[#09090b]" : "text-[#71717b]"}>
+              Profil Anggota
             </span>
           </Link>
         </div>
@@ -644,6 +674,13 @@ export default function AppShell({ breadcrumbs, children }: AppShellProps) {
                   </span>
                 </div>
                 <div className="mt-2.5 flex flex-col gap-1">
+                  <Link
+                    to="/team"
+                    onClick={() => setOpenPopover(null)}
+                    className="rounded-[6px] px-2.5 py-1.5 text-[13px] font-medium text-[#52525c] hover:bg-[#f4f4f5] hover:text-[#09090b]"
+                  >
+                    Profil Anggota Kelompok
+                  </Link>
                   <Link
                     to="/staff"
                     onClick={() => setOpenPopover(null)}

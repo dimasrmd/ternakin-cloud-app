@@ -10,6 +10,7 @@ import SignupPage from "@/pages/SignupPage";
 import StaffPage from "@/pages/StaffPage";
 import StoragePage from "@/pages/StoragePage";
 import SuppliersPage from "@/pages/SuppliersPage";
+import TeamProfilePage from "@/pages/TeamProfilePage";
 import TernakPage from "@/pages/TernakPage";
 
 export default function App() {
@@ -19,6 +20,11 @@ export default function App() {
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
+        <Route path="/team" element={<TeamProfilePage />} />
+        <Route
+          path="/profil-anggota"
+          element={<Navigate to="/team" replace />}
+        />
         <Route
           path="/dashboard"
           element={

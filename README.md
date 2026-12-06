@@ -15,10 +15,12 @@ ternakin-cloud-app/
 │   └── server.py        # Back-End HTTP/JSON REST API (Python http.server + Auth + CORS)
 └── frontend/
     ├── src/
-    │   ├── lib/         # api.ts (HTTP fetch client) & auth.tsx (AuthProvider + ProtectedRoute)
+    │   ├── assets/members/ # Foto profil anggota (daffa, ariel, keishin, dimas)
+    │   ├── lib/         # api.ts (HTTP fetch client + standalone fallback) & auth.tsx
     │   ├── components/  # AppShell (Sidebar, Calendar, Notif, Profile), InventoryToolbar, TablePagination
-    │   └── pages/       # Login, Signup, Dashboard, Storage, Incoming, Ternak, Pakan, Kandang, Reports, Staff, Suppliers
+    │   └── pages/       # Login, Signup, TeamProfile (/team), Dashboard, Storage, Incoming, Ternak, Pakan, Kandang, Reports, Staff, Suppliers
     ├── package.json     # React 19 + TypeScript + Vite 6 + Tailwind CSS v4
+    ├── vercel.json      # SPA fallback rewrite untuk deployment Vercel (Tugas 12)
     └── vite.config.ts
 ```
 
@@ -36,8 +38,12 @@ cd frontend
 npm install
 npm run dev
 ```
-Buka `http://localhost:5173`.
+Buka `http://localhost:5173` (halaman Profil Anggota tersedia di `/team` baik publik maupun setelah login).
 - **Akun Demo Default:** `hello@gmail.com` / `password123` (atau buat akun baru melalui halaman **Sign up**).
+
+### 3. Deploy Front-End ke Vercel (PaaS — Tugas 12)
+- Import repository ini di [Vercel Dashboard](https://vercel.com/new) dengan **Root Directory:** `frontend`, **Framework Preset:** `Vite`, **Build Command:** `npm run build`, **Output Directory:** `dist`.
+- Routing SPA otomatis ditangani oleh `frontend/vercel.json`.
 
 ## Daftar Endpoint HTTP API (`backend/server.py`)
 | Method | Endpoint | Keterangan |
