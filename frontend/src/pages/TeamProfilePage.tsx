@@ -143,10 +143,7 @@ const TECH_STACK = [
 
 function MemberAvatar({ member }: { member: TeamMember }) {
   const [imgFailed, setImgFailed] = useState(false);
-  const ownPhoto = resolveMemberPhoto(member.slug);
-  const placeholderPhoto = resolveMemberPhoto("dimas");
-  const photoUrl = ownPhoto ?? placeholderPhoto;
-  const isPlaceholder = !ownPhoto && Boolean(placeholderPhoto);
+  const photoUrl = resolveMemberPhoto(member.slug);
 
   if (photoUrl && !imgFailed) {
     return (
@@ -157,11 +154,6 @@ function MemberAvatar({ member }: { member: TeamMember }) {
           onError={() => setImgFailed(true)}
           className="size-full object-contain object-bottom pt-1"
         />
-        {isPlaceholder && (
-          <span className="absolute bottom-1 right-1 rounded-[4px] bg-[#09090b]/75 px-1.5 py-0.5 text-[9px] font-medium text-white backdrop-blur-xs">
-            Placeholder
-          </span>
-        )}
       </div>
     );
   }
