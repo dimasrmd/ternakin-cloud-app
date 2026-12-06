@@ -1,0 +1,2 @@
+# Explicit Python dependencies for Ternakin Back-End (Twelve-Factor II: Dependencies)
+python-dotenv==1.2.2

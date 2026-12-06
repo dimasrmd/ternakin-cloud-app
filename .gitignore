@@ -2,15 +2,23 @@
 *.pem
 *.ppk
 
-# Folder dependensi, build & environment lokal
+# Folder dependensi, build & virtual environment lokal
 node_modules/
 dist/
 *.tsbuildinfo
 .venv/
 venv/
 __pycache__/
-.env
+*.pyc
+*.egg-info/
 
-# File bawaan OS
+# Konfigurasi lokal & rahasia (Twelve-Factor III: Config)
+# Template `.env.example` serta default non-rahasia Vite `.env.development` & `.env.production` tetap dilacak
+.env
+.env.local
+.env.*.local
+backend/.env
+
+# File bawaan OS & IDE
 .DS_Store
 Thumbs.db

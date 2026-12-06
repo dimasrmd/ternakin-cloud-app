@@ -1,14 +1,15 @@
 import React, { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/lib/auth";
+import { appConfig } from "@/lib/config";
 
 export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { login } = useAuth();
 
-  const [email, setEmail] = useState("hello@gmail.com");
-  const [password, setPassword] = useState("password123");
+  const [email, setEmail] = useState(appConfig.demoEmail);
+  const [password, setPassword] = useState(appConfig.demoPassword);
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
